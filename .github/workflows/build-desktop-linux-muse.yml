@@ -1,0 +1,85 @@
+name: Build Muse desktop (Linux x64 AppImage)
+
+# Workflow dedie au fork personnel "t3code-muse" (OpenCode seul provider +
+# bypass Muse/Tor). Le workflow amont release.yml est garde par
+# `github.repository == 'pingdotgg/t3code'` et tourne sur des runners
+# Blacksmith payants : inutilisable sur ce fork. Ici, un seul job
+# ubuntu-latest qui produit l'AppImage Linux x64 en artefact telechargeable.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - muse
+
+permissions:
+  contents: read
+
+concurrency:
+  group: muse-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-linux-appimage:
+    name: Build Linux x64 AppImage
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      T3CODE_TELEMETRY_CHANNEL: dev
+    steps:
+      # Meme checkout que l'amont : sparse-checkout sans .repos/ (gitlinks
+      # orphelins dans l'arbre vendore qui cassent actions/checkout).
+      - name: Checkout
+        shell: bash
+        env:
+          CHECKOUT_REF: ${{ github.sha }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git -c checkout.workers=0 checkout --detach FETCH_HEAD
+
+      - name: Setup Vite+ (vp) and Node 26
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        env:
+          VP_DOWNLOAD_TIMEOUT: "120"
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Install dependencies (filtered server/web/desktop/scripts)
+        run: vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Install Linux build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config imagemagick patchelf
+
+      - name: Setup Rust (x86_64-unknown-linux-gnu)
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-unknown-linux-gnu
+
+      # dist:desktop:linux = node scripts/build-desktop-artifact.ts
+      #   --platform linux --target AppImage --arch x64
+      # Sans --skip-build, le script rebuild les bundles JS (server/web/
+      # electron), compile les helpers natifs Rust (resource-monitor +
+      # capture KDE/Hyprland) puis package l'AppImage dans release/.
+      - name: Build desktop AppImage (Linux x64)
+        run: vp run dist:desktop:linux
+
+      - name: List build output
+        run: ls -lh release/
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: t3code-muse-linux-x64-appimage
+          path: release/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
