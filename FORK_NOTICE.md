@@ -24,7 +24,7 @@ Le workflow dedie **`.github/workflows/build-desktop-3mber.yml`**
 (branche `muse`) produit en parallele, un artefact par plateforme :
 Linux x64 AppImage (`ubuntu-24.04`), Windows x64 NSIS non signe,
 macOS arm64 DMG non signe (Intel Mac non produit : runners Intel
-decommissionnes chez GitHub). Logo definitif : TODO (prompt separe),
-icones actuelles gardees comme placeholders.
+decommissionnes chez GitHub). Logo definitif integre dans assets/prod/ (mêmes noms de fichiers,
+aucune reference de code changee).
 
 Voir aussi `MUSE_T3_INTEGRATION.md` pour l'integration CLI du bypass Muse.

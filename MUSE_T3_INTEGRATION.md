@@ -265,5 +265,7 @@ Le fork est devenu **3mber Code**, repo 100 % desktop (aucune app mobile) :
   DMG non signé (`macos-latest`). Intel Mac x64 n'est pas produit
   (runners Intel décommissionnés chez GitHub). Windows/macOS sont donc
   livrés non signés : Gatekeeper/SmartScreen avertiront au premier lancement.
-- **Logo définitif** : TODO (prompt séparé). Les icônes actuelles sont
-  conservées comme placeholders temporaires.
+- **Logo définitif** : intégré dans `assets/prod/` sous les mêmes noms de
+  fichiers (tuile 1024 pour universal/macOS/iOS, déclinaisons web et
+  `.ico` multi-tailles). Le projet `.icon` macOS reste l'ancien : le
+  packaging DMG génère `icon.icns` depuis `black-macos-1024.png`.
