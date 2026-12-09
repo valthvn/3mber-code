@@ -13,11 +13,11 @@ fonctionnent sans `RegionError: This model is not available in your country`.
 
 Outils installés sans root :
 
-| Outil | Version | Emplacement |
-|---|---|---|
-| Vite+ (`vp`) | 1.10.0 | `~/.local/share/vite-plus/bin/vp` |
+| Outil                     | Version | Emplacement                                                 |
+| ------------------------- | ------- | ----------------------------------------------------------- |
+| Vite+ (`vp`)              | 1.10.0  | `~/.local/share/vite-plus/bin/vp`                           |
 | Node (pinned par le repo) | 26.14.0 | `~/.local/share/vite-plus/js_runtime/node/26.14.0/bin/node` |
-| pnpm (shim vp) | 12.26.0 | `~/.local/share/vite-plus/bin/pnpm` |
+| pnpm (shim vp)            | 12.26.0 | `~/.local/share/vite-plus/bin/pnpm`                         |
 
 Installation (reproductible) :
 
@@ -61,7 +61,7 @@ du registre des policies managées et de la gestion des secrets :
 - **fx**
 - **Kiro**
 - **Muse Code** (`muse`) — l'agent Muse Code est retiré ; les **modèles** `muse-*` restent
-  disponibles *via OpenCode*, ce qui est l'objectif.
+  disponibles _via OpenCode_, ce qui est l'objectif.
 - **Pi**
 - **Antigravity**
 - **ACP Registry** générique (`acpRegistry`) et le provider de replay dev
@@ -172,15 +172,18 @@ Test end-to-end à travers **le serveur T3 packagé**, base neuve `/tmp/t3muse-h
 
 1. T3 lance le wrapper puis OpenCode :
    `~/.local/share/opencode-tor/logs/t3-calls.log`
+
    ```
    args=--version
    args=serve --hostname=127.0.0.1 --port=39507
    ```
+
    Le process OpenCode lancé par T3 porte bien :
    `OPENCODE_CONFIG=/home/valentint/.local/share/opencode-tor/tor.json`
    et `OPENCODE_CONFIG_CONTENT` = contenu de `tor.json`.
 
 2. Provider OpenCode `ready` avec 44 modèles (`/tmp/t3muse-home/caches/opencode.json`) :
+
    ```
    status=ready version=2.5.0
    opencode/muse-ember-1.1-free
@@ -190,16 +193,19 @@ Test end-to-end à travers **le serveur T3 packagé**, base neuve `/tmp/t3muse-h
    ```
 
 3. Thread T3 réel, provider `opencode`, modèle `opencode/muse-ember-1.1-free` :
+
    ```
    {"status":"completed","reply":"MUSE_OK","error":null}
    ```
 
 4. Second modèle/provider `opencode-go/muse-ember-1.1-free` :
+
    ```
    {"status":"completed","reply":"GO_OK","error":null}
    ```
 
 5. Les relais confirment des 200 :
+
    ```
    relay-zen.log : [200<-200] POST /zen/v1/responses
    relay-go.log  : [200<-200] POST /zen/go/v1/responses
@@ -214,7 +220,7 @@ Test end-to-end à travers **le serveur T3 packagé**, base neuve `/tmp/t3muse-h
 
 - **Desktop Electron / AppImage non construits** : pas de root, pas de Rust/cargo, pas de
   `libsecret` dev. Le livrable principal est le **serveur web** + provider OpenCode patché, testé.
-- Sans Rust, le *resource monitor* natif n'est pas construit ; T3 démarre sans télémétrie de
+- Sans Rust, le _resource monitor_ natif n'est pas construit ; T3 démarre sans télémétrie de
   process (non bloquant).
 - Les packages des providers retirés restent dans l'arbre/les dépendances (tests amont), mais
   sont inutilisés au runtime. On peut les supprimer plus tard avec un nettoyage de lockfile.
@@ -226,3 +232,38 @@ Test end-to-end à travers **le serveur T3 packagé**, base neuve `/tmp/t3muse-h
   explicitement vers `~/.local/bin/opencode-muse-t3` pour garder le bypass.
 - L'AppImage/desktop n'a pas été validée ; se référer au runbook amont
   `docs/operations/00_development.md` et installer les prérequis système pour la produire.
+
+## 3mber Code (desktop-only, multiplateforme)
+
+Le fork est devenu **3mber Code**, repo 100 % desktop (aucune app mobile) :
+
+- **Mobile supprimé** : `apps/mobile/`, `apps/mobile-nitro/`, les 11
+  workflows `.github/workflows/mobile-*.yml`, les scripts racine `mobile:*`
+  et les références workspace associées. Les packages partagés
+  (`contracts`, `client-runtime`, `provider-opencode`, …) sont conservés.
+  Des blocs de lint `vite.config.ts` ciblant encore `apps/mobile/**`
+  subsistent comme globs morts (ils ne matchent plus rien).
+- **Identité** : `productName` = « 3mber Code »
+  (`apps/desktop/package.json`), titre/splash web renommés, `appId`
+  packaging = `app.threember.code`, artefacts `3mber-Code-…`.
+  Les packages internes `@t3tools/*` ne sont pas renommés.
+  Séparation des données : profil Electron `3mber-code` (au lieu de
+  `t3code-v2`) et base-dir serveur par défaut `~/.3mber` (au lieu de
+  `~/.t3`) — l'ancien `~/.t3` n'est pas migré, c'est voulu.
+- **Auto-updater retiré** : dépendance `electron-updater` supprimée,
+  service `ElectronUpdater` stubbé en no-op (interface conservée pour
+  `DesktopUpdates`), et le packaging force `publish: null` de façon
+  systématique (aucun `app-update.yml` généré).
+- **Télémétrie/relay/Clerk désactivés dans les builds** : le workflow
+  dédié ne définit ni `T3CODE_TELEMETRY_CHANNEL`, ni `T3CODE_RELAY_URL`,
+  ni `T3CODE_CLERK_*`, et force `T3CODE_TELEMETRY_ENABLED=false`.
+  Aucun secret requis.
+- **Builds** : `.github/workflows/build-desktop-3mber.yml` (branches
+  `muse`, `workflow_dispatch`) produit en parallèle un artefact par
+  plateforme : Linux x64 AppImage (`ubuntu-24.04`, glibc 2.39),
+  Windows x64 NSIS non signé (`windows-latest`, Rust MSVC), macOS arm64
+  DMG non signé (`macos-latest`). Intel Mac x64 n'est pas produit
+  (runners Intel décommissionnés chez GitHub). Windows/macOS sont donc
+  livrés non signés : Gatekeeper/SmartScreen avertiront au premier lancement.
+- **Logo définitif** : TODO (prompt séparé). Les icônes actuelles sont
+  conservées comme placeholders temporaires.

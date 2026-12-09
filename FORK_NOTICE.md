@@ -12,11 +12,19 @@ Ce fork adapte T3 Code pour un usage mono-provider :
   relais : les modèles Meta `muse-*` fonctionnent sans erreur `RegionError`,
   les autres modèles/agents restent inchangés.
 
-## Build desktop Linux (GitHub Actions)
+## Builds desktop (GitHub Actions)
 
-Le workflow amont `release.yml` est réservé au repo officiel, donc ce fork
-utilise un workflow dédié : **`.github/workflows/build-desktop-linux-muse.yml`**
-(branche `muse`) → job `ubuntu-latest` qui produit l'AppImage Linux x64
-en artefact téléchargeable depuis l'onglet _Actions_ du run.
+Repo **desktop-only** sous l'identite **3mber Code** : plus aucune app
+mobile (`apps/mobile`, `apps/mobile-nitro` et workflows `mobile-*`
+supprimes), auto-updater retire (`publish: null` systematique, plus de
+dependance electron-updater), telemetrie/relay/Clerk T3 desactives dans
+les builds (aucun secret requis).
 
-Voir aussi `MUSE_T3_INTEGRATION.md` pour l'intégration CLI du bypass Muse.
+Le workflow dedie **`.github/workflows/build-desktop-3mber.yml`**
+(branche `muse`) produit en parallele, un artefact par plateforme :
+Linux x64 AppImage (`ubuntu-24.04`), Windows x64 NSIS non signe,
+macOS arm64 DMG non signe (Intel Mac non produit : runners Intel
+decommissionnes chez GitHub). Logo definitif : TODO (prompt separe),
+icones actuelles gardees comme placeholders.
+
+Voir aussi `MUSE_T3_INTEGRATION.md` pour l'integration CLI du bypass Muse.
