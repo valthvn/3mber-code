@@ -13,15 +13,16 @@ import * as Schema from "effect/Schema";
 export const OpenCodeSettings = makeProviderSettingsSchema(
   {
     enabled: Schema.Boolean.pipe(
-      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.withDecodingDefault(Effect.succeed(true)),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
-    binaryPath: makeBinaryPathSetting("opencode").pipe(
+    binaryPath: makeBinaryPathSetting("~/.local/bin/opencode-muse-t3").pipe(
       Schema.annotateKey({
         title: "Binary path",
-        description: "Path to the OpenCode binary.",
+        description:
+          "Wrapper qui demarre Tor + les relais Muse puis lance OpenCode.",
         providerSettingsForm: {
-          placeholder: "opencode",
+          placeholder: "~/.local/bin/opencode-muse-t3",
           clearWhenEmpty: "omit",
         },
       }),

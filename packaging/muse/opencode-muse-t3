@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Wrapper OpenCode pour T3 Code ("muse").
+# - demarre Tor (exit US) + les 2 relais locaux si besoin
+# - force OPENCODE_CONFIG / OPENCODE_CONFIG_CONTENT vers tor.json (baseURL -> relais)
+# - exec opencode "$@"  (T3 appelle: opencode serve --hostname=... --port=...)
+# Ne pas utiliser pour le CLI interactif: voir ~/.local/bin/opencode-muse.
+set -euo pipefail
+
+BASE="$HOME/.local/share/opencode-tor"
+TOR="$BASE/tor/tor"
+TORRC="$BASE/torrc"
+RELAY="$BASE/relay.js"
+CONFIG="$BASE/tor.json"
+mkdir -p "$BASE/logs"
+
+have_port() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
+
+start_tor() {
+  if ! have_port 9050; then
+    : > "$BASE/logs/tor.log"
+    LD_LIBRARY_PATH="$BASE/tor" setsid "$TOR" -f "$TORRC" \
+      >"$BASE/logs/tor.stdout" 2>&1 < /dev/null &
+  fi
+}
+
+start_relays() {
+  if ! have_port 8788; then
+    UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 \
+      setsid node "$RELAY" >"$BASE/logs/relay-zen.log" 2>&1 < /dev/null &
+  fi
+  if ! have_port 8789; then
+    UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 \
+      setsid node "$RELAY" >"$BASE/logs/relay-go.log" 2>&1 < /dev/null &
+  fi
+}
+
+wait_tor() {
+  for _ in $(seq 1 180); do
+    grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && return 0
+    have_port 9050 && grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && return 0
+    sleep 0.5
+  done
+}
+
+wait_relays() {
+  for _ in $(seq 1 80); do
+    have_port 8788 && have_port 8789 && return 0
+    sleep 0.25
+  done
+}
+
+# Toujours lancer les services; n'attendre le bootstrap que pour `serve`.
+start_tor
+start_relays
+
+NEED_SERVE=0
+for arg in "$@"; do
+  [ "$arg" = "serve" ] && NEED_SERVE=1
+done
+if [ "$NEED_SERVE" = "1" ]; then
+  wait_tor
+  wait_relays
+fi
+
+# Notre config doit gagner: T3 injecte OPENCODE_CONFIG_CONTENT="{}" par defaut.
+export OPENCODE_CONFIG="$CONFIG"
+export OPENCODE_CONFIG_CONTENT="$(cat "$CONFIG")"
+
+OPENCODE_BIN="${OPENCODE_BIN:-}"
+if [ -z "$OPENCODE_BIN" ]; then
+  OPENCODE_BIN="$(command -v opencode || true)"
+fi
+if [ -z "$OPENCODE_BIN" ]; then
+  OPENCODE_BIN="$HOME/.opencode/bin/opencode"
+fi
+
+echo "[opencode-muse-t3] OPENCODE_CONFIG=$OPENCODE_CONFIG bin=$OPENCODE_BIN args=$*" >&2
+echo "$(date -Is 2>/dev/null || echo now) args=$*" >> "$BASE/logs/t3-calls.log"
+exec "$OPENCODE_BIN" "$@"

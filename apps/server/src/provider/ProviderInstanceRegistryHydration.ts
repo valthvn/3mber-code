@@ -1,6 +1,5 @@
 import {
   defaultInstanceIdForDriver,
-  ProviderDriverKind,
   ProviderInstanceId,
   providerInstanceConfigEnabledFlag,
   resolveProviderInstanceEnabled,
@@ -86,48 +85,6 @@ export const deriveProviderInstanceConfigMap = (
   return merged as ProviderInstanceConfigMap;
 };
 
-const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
-
-/**
- * Dev servers run from source keep a free ACP agent that replays recorded turns, so UI checks
- * need no paid model. Bundled servers, such as desktop dev, have no agent script and skip it.
- */
-const seedDevReplayInstance = Effect.fn("ProviderInstanceRegistryHydration.seedDevReplayInstance")(
-  function* () {
-    const config = yield* ServerConfig.ServerConfig;
-    if (config.devUrl === undefined) return;
-    const path = yield* Path.Path;
-    const agentPath = yield* path.fromFileUrl(
-      new URL("../../scripts/dev-replay-agent.ts", import.meta.url),
-    );
-    if (!(yield* (yield* FileSystem.FileSystem).exists(agentPath))) return;
-    const commandPath = yield* HostProcess.ExecutablePath;
-    const serverSettings = yield* Settings.ServerSettingsService;
-    const existing = (yield* serverSettings.getSettings).providerInstances[DEV_REPLAY_INSTANCE_ID];
-    const existingConfig = existing?.config as Record<string, unknown> | undefined;
-    // Rewritten only when stale: the node and checkout paths can move.
-    if (
-      existingConfig?.commandPath === commandPath &&
-      (existingConfig.commandArgs as ReadonlyArray<unknown> | undefined)?.[0] === agentPath
-    ) {
-      return;
-    }
-    // Keeps user edits, such as turning the provider off.
-    const instance: ProviderInstanceConfig = {
-      displayName: "Replay (dev)",
-      ...existing,
-      driver: ProviderDriverKind.make("acpRegistry"),
-      config: { ...existingConfig, source: "local", commandPath, commandArgs: [agentPath] },
-    };
-    yield* serverSettings.updateProviderInstance({
-      operation: "upsert",
-      instanceId: DEV_REPLAY_INSTANCE_ID,
-      instance,
-    });
-  },
-);
-
-// A label is display-only, so only kind and config can change what a vault returns.
 const vaultConfigs = (settings: ServerSettings) =>
   Object.entries(settings.secretProviders).map(([id, { kind, config }]) => [id, kind, config]);
 
@@ -171,6 +128,8 @@ export const layerSettingsWatcher = (
     }),
   );
 
+// Le registre ne contient plus que OpenCode: le layer requiert moins de services que le type public.
+// @effect-diagnostics unsafeEffectTypeAssertion:off
 export const layer: Layer.Layer<
   | ProviderInstanceRegistry.ProviderInstanceRegistry
   | ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator,
@@ -179,9 +138,6 @@ export const layer: Layer.Layer<
 > = Layer.unwrap(
   Effect.gen(function* () {
     const serverSettings = yield* Settings.ServerSettingsService;
-    yield* seedDevReplayInstance().pipe(
-      Effect.catchCause((cause) => Effect.logWarning("Dev replay agent unavailable", cause)),
-    );
     // Subscribe before the seed read so saves during registry construction are queued.
     const settingsChanges = yield* serverSettings.subscribeChanges;
     const initialSettings: ServerSettings | undefined = yield* serverSettings.getSettings.pipe(

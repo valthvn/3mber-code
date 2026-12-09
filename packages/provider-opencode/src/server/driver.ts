@@ -299,10 +299,16 @@ export const OpenCodeDriver: ProviderDriver<
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    const homeDirectory = yield* HostProcess.HomeDirectory;
+    // Fork "Muse": toute invocation d'OpenCode passe par le wrapper Tor/relais.
+    const resolveBinaryPath = (raw: string) =>
+      raw.trim() === "" || raw.trim() === "opencode"
+        ? expandHomePath("~/.local/bin/opencode-muse-t3", homeDirectory)
+        : expandHomePath(raw, homeDirectory);
     const effectiveConfig = {
       ...config,
       enabled,
-      binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
+      binaryPath: resolveBinaryPath(config.binaryPath),
       // The instance registry has already read a referenced password from its secret provider.
       serverPassword: settingsSecretLiteral(config.serverPassword),
     } satisfies OpenCodeSettings;
