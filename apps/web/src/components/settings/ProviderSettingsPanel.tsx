@@ -1089,20 +1089,25 @@ export function EnvironmentProviderSettings({
           divided={false}
           className={cn(
             providerCardHeightClassName,
-            "overflow-hidden @min-[48rem]/providers:grid @min-[48rem]/providers:grid-cols-[17rem_minmax(0,1fr)]",
+            // Un seul provider (cas du fork) : pas de colonne liste vide a gauche.
+            rows.length > 1
+              ? "overflow-hidden @min-[48rem]/providers:grid @min-[48rem]/providers:grid-cols-[17rem_minmax(0,1fr)]"
+              : "overflow-hidden",
           )}
         >
-          <div className="border-b border-border/60 bg-muted/10 @min-[48rem]/providers:flex @min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-col @min-[48rem]/providers:border-r @min-[48rem]/providers:border-b-0">
-            <ScrollArea
-              scrollFade
-              chainVerticalScroll
-              className="@min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-1"
-            >
-              <div className="divide-y divide-border/50">
-                {rows.map((row) => renderProviderInstance(row, "list"))}
-              </div>
-            </ScrollArea>
-          </div>
+          {rows.length > 1 ? (
+            <div className="border-b border-border/60 bg-muted/10 @min-[48rem]/providers:flex @min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-col @min-[48rem]/providers:border-r @min-[48rem]/providers:border-b-0">
+              <ScrollArea
+                scrollFade
+                chainVerticalScroll
+                className="@min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-1"
+              >
+                <div className="divide-y divide-border/50">
+                  {rows.map((row) => renderProviderInstance(row, "list"))}
+                </div>
+              </ScrollArea>
+            </div>
+          ) : null}
 
           <div data-provider-detail className="min-w-0 @min-[48rem]/providers:min-h-0">
             {selectedRow ? (

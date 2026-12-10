@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import {
   ProviderDriverKind,
@@ -301,10 +302,17 @@ export const OpenCodeDriver: ProviderDriver<
     });
     const homeDirectory = yield* HostProcess.HomeDirectory;
     // Fork "Muse": toute invocation d'OpenCode passe par le wrapper Tor/relais.
-    const resolveBinaryPath = (raw: string) =>
-      raw.trim() === "" || raw.trim() === "opencode"
-        ? expandHomePath("~/.local/bin/opencode-muse-t3", homeDirectory)
-        : expandHomePath(raw, homeDirectory);
+    // Sans bridge installé (autre machine), retomber sur le CLI OpenCode
+    // système : l'app fonctionne, seuls les modèles Muse-* bloqués en EU
+    // requièrent le wrapper (scripts/muse-bridge/install.sh).
+    const resolveBinaryPath = (raw: string) => {
+      const wrapperPath = expandHomePath("~/.local/bin/opencode-muse-t3", homeDirectory);
+      const resolved =
+        raw.trim() === "" || raw.trim() === "opencode"
+          ? wrapperPath
+          : expandHomePath(raw, homeDirectory);
+      return resolved === wrapperPath && !existsSync(wrapperPath) ? "opencode" : resolved;
+    };
     const effectiveConfig = {
       ...config,
       enabled,

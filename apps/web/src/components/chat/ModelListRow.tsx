@@ -94,7 +94,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
           <span
             title={props.subProvider}
             className={cn(
-              "shrink-0 rounded border px-1 py-px text-3xs font-bold uppercase leading-none tracking-wide",
+              "inline-flex h-4 shrink-0 items-center justify-center rounded border px-1 text-3xs font-bold uppercase leading-none tracking-wide",
               subProviderBadge.className,
             )}
           >
