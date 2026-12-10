@@ -54,6 +54,7 @@ import {
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { GRADLE_BUILD_FILES, sharedGradleCacheWarning } from "../git/gradleCache.ts";
 import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -675,7 +676,7 @@ const make = Effect.gen(function* () {
         threadId,
         branch: input.workspaceStrategy.branch ?? null,
         baseRef: input.workspaceStrategy.baseRef,
-        stages: ["fetch", "checkout", "submodules", "setup-script", "agent"],
+        stages: ["fetch", "checkout", "submodules", "gradle-cache", "setup-script", "agent"],
         fiber: yield* Effect.fiber,
       });
     } else if (reused !== undefined) {
@@ -683,7 +684,7 @@ const make = Effect.gen(function* () {
         threadId,
         branch: input.workspaceStrategy.branch ?? null,
         baseRef: reused.baseRef,
-        stages: ["setup-script", "agent"],
+        stages: ["gradle-cache", "setup-script", "agent"],
         fiber: yield* Effect.fiber,
       });
     }
@@ -1144,6 +1145,36 @@ const make = Effect.gen(function* () {
           })
           .pipe(Effect.mapError(mapError(input, "update-thread", threadId)));
       }
+      // Gradle/Loom caches are shared through GRADLE_USER_HOME, so several
+      // worktrees building at once can corrupt each other. Surface that in the
+      // setup card before a build fails with an opaque cache error.
+      yield* setupTracker.stageStatus(threadId, "gradle-cache", "running");
+      const gradleWarning =
+        worktreePath === null
+          ? null
+          : yield* Effect.gen(function* () {
+              const worktrees = yield* projections.getThreadWorktreePaths();
+              const found = yield* Effect.forEach(GRADLE_BUILD_FILES, (file) =>
+                fileSystem.exists(path.join(worktreePath, file)),
+              );
+              return sharedGradleCacheWarning({
+                worktreePath,
+                worktreeCount: new Set(worktrees.map((entry) => entry.worktreePath)).size,
+                hasGradleBuild: found.some(Boolean),
+                gradleUserHome: process.env.GRADLE_USER_HOME ?? null,
+                homeDir: process.env.HOME ?? "",
+              });
+            }).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("Could not inspect Gradle cache sharing", {
+                  threadId,
+                  cause,
+                }).pipe(Effect.as(null)),
+              ),
+            );
+      yield* (gradleWarning === null
+        ? setupTracker.stageStatus(threadId, "gradle-cache", "skipped")
+        : setupTracker.stageStatus(threadId, "gradle-cache", "warning", gradleWarning));
       yield* setupTracker.stageStatus(threadId, "setup-script", "running");
       const setup =
         worktreePath === null || (yield* projectCommandsNow) !== "permitted"

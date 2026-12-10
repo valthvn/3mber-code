@@ -2854,6 +2854,7 @@ it.live.each(concurrentTaskFolderUses)("cancels task folder setup with %s", (con
           ["fetch", "skipped"],
           ["checkout", "done"],
           ["submodules", "skipped"],
+          ["gradle-cache", "skipped"],
           ["setup-script", "running"],
           ["agent", "pending"],
         ],

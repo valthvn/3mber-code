@@ -91,6 +91,7 @@ Aucune compilation locale n'est nécessaire : pousse sur la branche `muse` (ou l
 | Provider OpenCode indisponible | CLI `opencode` absent/non authentifié | Installe-le (voir Prérequis) et `opencode auth login` |
 | Relais qui ne répondent pas (`127.0.0.1:8788`) | Node absent du `PATH` ou port occupé | Vérifie `node -v` ≥ 18 ; logs dans `~/.local/share/opencode-tor/logs/` |
 | Premier message très lent | Circuit Tor en cours de création | Normal au cold start ; vérifier `logs/tor.log` (« Bootstrapped 100% ») |
+| Build Gradle/Loom qui casse entre deux worktrees | `GRADLE_USER_HOME` partagé (défaut `~/.gradle`) | Donne à chaque worktree son propre cache : `export GRADLE_USER_HOME="$PWD/.gradle-cache"` avant les builds ; l'app affiche un avertissement « Shared Gradle cache » dans la carte de préparation |
 
 Logs utiles : `~/.local/share/opencode-tor/logs/` (tor, relais, appels provider), `~/.3mber/userdata/logs/` (app — séparée de l'officiel `~/.t3`).
 
@@ -99,6 +100,7 @@ Logs utiles : `~/.local/share/opencode-tor/logs/` (tor, relais, appels provider)
 - Linux x86_64 uniquement, build **non signé** (artefact CI, pas un installeur)
 - Provider unique : OpenCode (les autres providers amont sont retirés des réglages)
 - Le bridge s'installe par machine (script ci-dessus) ; le CLI OpenCode et son compte restent à provisionner
+- Les caches Gradle/Loom restent partagés par défaut entre worktrees : l'app le signale, l'isolation se fait via `GRADLE_USER_HOME`
 - Fork personnel, sans support ni garantie ; l'updater automatique et la télémétrie T3 sont retirés
 
 ## Licence
