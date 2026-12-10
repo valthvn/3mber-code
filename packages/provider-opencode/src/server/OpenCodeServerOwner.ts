@@ -17,7 +17,7 @@ export const DEFAULT_OPENCODE_SERVER_IDLE_TTL = "5 minutes";
 export const resolveOpenCodeServerIdleTtl = (raw?: string): Duration.DurationInput => {
   const value = raw?.trim();
   if (!value) return DEFAULT_OPENCODE_SERVER_IDLE_TTL;
-  return Duration.decode(value).pipe(
+  return Duration.fromInput(value).pipe(
     Option.match({
       onNone: () => DEFAULT_OPENCODE_SERVER_IDLE_TTL,
       onSome: (duration) => duration,
