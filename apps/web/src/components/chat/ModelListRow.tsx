@@ -41,6 +41,14 @@ export const ModelListRow = memo(function ModelListRow(props: {
     name: props.name,
     subProvider: props.subProvider,
   };
+  // Les noms longs sont tronqués dans la liste : le badge provider reste
+  // entier et dédié (GO = OpenCode Go, API = OpenCode API/Zen).
+  const subProviderBadge =
+    props.subProvider === "OpenCode Go"
+      ? { label: "GO", className: "border-primary/40 bg-primary text-primary-foreground" }
+      : props.subProvider === "OpenCode API"
+        ? { label: "API", className: "border-border bg-muted text-muted-foreground" }
+        : null;
 
   const row = (
     <ComboboxItem
@@ -82,7 +90,17 @@ export const ModelListRow = memo(function ModelListRow(props: {
           <span className="sr-only">, {props.providerDisplayName}</span>
         </div>
         {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
-        {props.subProvider ? (
+        {props.subProvider && subProviderBadge ? (
+          <span
+            title={props.subProvider}
+            className={cn(
+              "shrink-0 rounded border px-1 py-px text-3xs font-bold uppercase leading-none tracking-wide",
+              subProviderBadge.className,
+            )}
+          >
+            {subProviderBadge.label}
+          </span>
+        ) : props.subProvider ? (
           <span className="min-w-0 shrink truncate text-xs text-muted-foreground/70">
             {props.subProvider}
           </span>
