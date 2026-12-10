@@ -12,6 +12,7 @@ export type ThreadListStatus =
   | "working"
   | "waiting"
   | "failed"
+  | "interrupted"
   | "limited"
   | "ready";
 
@@ -80,6 +81,9 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   if (thread.remoteWorking) return "working";
   if (thread.runtime?.status === "failed") {
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
+  }
+  if (thread.runtime?.status === "interrupted") {
+    return "interrupted";
   }
   return "ready";
 }

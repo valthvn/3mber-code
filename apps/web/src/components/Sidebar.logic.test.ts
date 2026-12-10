@@ -168,6 +168,14 @@ describe("resolveThreadStatusPill", () => {
     }
   });
 
+  it("presents an interrupted runtime as interrupted, not ready", () => {
+    const thread = {
+      ...baseThread,
+      runtime: { ...baseThread.runtime, status: "interrupted" as const, activeRunId: null },
+    };
+    expect(resolveThreadListStatus(thread)).toBe("interrupted");
+  });
+
   it("shows plan ready when a settled plan turn has a proposed plan ready for follow-up", () => {
     expect(
       resolveThreadStatusPill({

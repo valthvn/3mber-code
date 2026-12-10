@@ -931,15 +931,31 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
     isSelected,
   });
+  const workingElapsed = (() => {
+    const startedAt = thread.runtime?.activityStartedAt;
+    if ((status !== "working" && status !== "preparing") || !startedAt) return null;
+    const ms = Date.now() - Date.parse(startedAt);
+    if (!Number.isFinite(ms) || ms < 0) return null;
+    const seconds = Math.floor(ms / 1000);
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m`;
+    return `${Math.floor(minutes / 60)}h${minutes % 60}m`;
+  })();
   const runStatus =
     status === "preparing" || status === "working"
       ? {
           label:
             status === "preparing"
               ? gt`Setting up`
-              : thread.goal?.status === "active"
-                ? gt({ context: "thread status: working on a goal" })`Goal`
-                : gt({ context: "thread status" })`Working`,
+              : [
+                  thread.goal?.status === "active"
+                    ? gt({ context: "thread status: working on a goal" })`Goal`
+                    : gt({ context: "thread status" })`Working`,
+                  workingElapsed,
+                ]
+                  .filter((part) => part !== null)
+                  .join(" · "),
           icon: "working" as const,
           className: "text-info-foreground",
         }
@@ -979,7 +995,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       icon: "failed" as const,
                       className: "text-error-foreground",
                     }
-                  : isWoke
+                  : status === "interrupted"
+                    ? {
+                        label: gt({ context: "thread status" })`Interrupted`,
+                        icon: "waiting" as const,
+                        className: "text-warning-foreground",
+                      }
+                    : isWoke
                     ? {
                         label: gt({ context: "thread status: woke from snooze" })`Woke`,
                         icon: "woke" as const,
