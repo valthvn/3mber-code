@@ -258,13 +258,11 @@ Le fork est devenu **3mber Code**, repo 100 % desktop (aucune app mobile) :
   dédié ne définit ni `T3CODE_TELEMETRY_CHANNEL`, ni `T3CODE_RELAY_URL`,
   ni `T3CODE_CLERK_*`, et force `T3CODE_TELEMETRY_ENABLED=false`.
   Aucun secret requis.
-- **Builds** : `.github/workflows/build-desktop-3mber.yml` (branches
-  `muse`, `workflow_dispatch`) produit en parallèle un artefact par
-  plateforme : Linux x64 AppImage (`ubuntu-24.04`, glibc 2.39),
-  Windows x64 NSIS non signé (`windows-latest`, Rust MSVC), macOS arm64
-  DMG non signé (`macos-latest`). Intel Mac x64 n'est pas produit
-  (runners Intel décommissionnés chez GitHub). Windows/macOS sont donc
-  livrés non signés : Gatekeeper/SmartScreen avertiront au premier lancement.
+- **Builds** : `.github/workflows/build-desktop-3mber.yml` (branche
+  `muse`, `workflow_dispatch`) produit un seul artefact : Linux x64
+  AppImage (`ubuntu-24.04`, glibc 2.39). 3mber Code est **Linux
+  uniquement** : les jobs Windows/macOS ont été retirés du workflow
+  (choix produit, ils ne sont plus construits ni livrés).
 - **Logo définitif** : intégré dans `assets/prod/` sous les mêmes noms de
   fichiers (tuile 1024 pour universal/macOS/iOS, déclinaisons web et
   `.ico` multi-tailles). Le projet `.icon` macOS reste l'ancien : le

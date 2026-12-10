@@ -1,13 +1,10 @@
-name: Build 3mber Code desktop (Linux Windows macOS)
+name: Build 3mber Code desktop (Linux)
 
-# Fork 3mber Code (anciennement t3code-muse) : repo 100 % desktop.
-# Un job = une plateforme = un artefact. Aucun secret requis : pas de
-# signature (ni Azure Trusted Signing cote Windows, ni CSC/notarisation
-# cote macOS), pas de telemetrie/relay/Clerk T3. Le script de packaging
-# gere proprement l'absence de ces secrets (builds non signes) et force
-# publish: null (auto-updater retire cote runtime).
-# macOS Intel x64 n'est pas produit : les runners Intel sont retires chez
-# GitHub, seul arm64 (macos-latest) est disponible.
+# Fork 3mber Code (anciennement t3code-muse) : repo 100 % desktop, Linux uniquement.
+# Un seul job = un seul artefact (AppImage x64). Aucun secret requis : pas de
+# signature, pas de telemetrie/relay/Clerk T3. Le script de packaging gere
+# proprement l'absence de secrets et force publish: null (auto-updater retire).
+# Windows/macOS ne sont plus construits (choix produit : Linux only).
 on:
   workflow_dispatch:
   push:
@@ -83,120 +80,5 @@ jobs:
         with:
           name: 3mber-code-linux-x64-appimage
           path: release/*.AppImage
-          if-no-files-found: error
-          retention-days: 30
-
-  build-windows-nsis:
-    name: "Build Windows x64 NSIS (unsigned)"
-    runs-on: windows-latest
-    timeout-minutes: 90
-    env:
-      T3CODE_TELEMETRY_ENABLED: "false"
-    steps:
-      - name: Checkout
-        shell: bash
-        env:
-          CHECKOUT_REF: ${{ github.sha }}
-          GIT_TERMINAL_PROMPT: "0"
-        run: |
-          set -euo pipefail
-          git init .
-          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
-          git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
-          git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git -c checkout.workers=0 checkout --detach FETCH_HEAD
-
-      - name: Setup Vite+ (vp) and Node 26
-        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
-        env:
-          VP_DOWNLOAD_TIMEOUT: "120"
-        with:
-          node-version-file: package.json
-          cache: false
-          run-install: false
-
-      - name: Install dependencies (filtered server/web/desktop/scripts)
-        shell: bash
-        run: vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
-
-      - name: Setup Rust (x86_64-pc-windows-msvc)
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: stable
-          targets: x86_64-pc-windows-msvc
-
-      # Sans secrets Azure Trusted Signing, le packaging amont desactive
-      # proprement la signature : l'installeur NSIS produit est non signe.
-      # Pas de --wsl-runtime : le runtime WSL embarque est optionnel ici.
-      - name: Build desktop NSIS installer (Windows x64, unsigned)
-        shell: bash
-        run: vp run dist:desktop:win:x64
-
-      - name: List build output
-        shell: bash
-        run: ls -lh release/
-
-      - name: Upload NSIS artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: 3mber-code-windows-x64-nsis
-          path: release/*.exe
-          if-no-files-found: error
-          retention-days: 30
-
-  build-macos-dmg:
-    name: "Build macOS arm64 DMG (unsigned)"
-    runs-on: macos-latest
-    timeout-minutes: 90
-    env:
-      T3CODE_TELEMETRY_ENABLED: "false"
-    steps:
-      - name: Checkout
-        shell: bash
-        env:
-          CHECKOUT_REF: ${{ github.sha }}
-          GIT_TERMINAL_PROMPT: "0"
-        run: |
-          set -euo pipefail
-          git init .
-          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
-          git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
-          git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git -c checkout.workers=0 checkout --detach FETCH_HEAD
-
-      - name: Setup Vite+ (vp) and Node 26
-        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
-        env:
-          VP_DOWNLOAD_TIMEOUT: "120"
-        with:
-          node-version-file: package.json
-          cache: false
-          run-install: false
-
-      - name: Install dependencies (filtered server/web/desktop/scripts)
-        shell: bash
-        run: vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
-
-      - name: Setup Rust (aarch64-apple-darwin)
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: stable
-          targets: aarch64-apple-darwin
-
-      # Sans CSC_LINK/APPLE_API_* ni T3CODE_CLERK_*, le packaging amont
-      # produit un DMG non signe (ad hoc) : aucun secret requis.
-      - name: Build desktop DMG (macOS arm64, unsigned)
-        shell: bash
-        run: vp run dist:desktop:dmg:arm64
-
-      - name: List build output
-        shell: bash
-        run: ls -lh release/
-
-      - name: Upload DMG artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: 3mber-code-macos-arm64-dmg
-          path: release/*.dmg
           if-no-files-found: error
           retention-days: 30

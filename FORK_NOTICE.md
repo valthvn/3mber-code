@@ -21,10 +21,10 @@ dependance electron-updater), telemetrie/relay/Clerk T3 desactives dans
 les builds (aucun secret requis).
 
 Le workflow dedie **`.github/workflows/build-desktop-3mber.yml`**
-(branche `muse`) produit en parallele, un artefact par plateforme :
-Linux x64 AppImage (`ubuntu-24.04`), Windows x64 NSIS non signe,
-macOS arm64 DMG non signe (Intel Mac non produit : runners Intel
-decommissionnes chez GitHub). Logo definitif integre dans assets/prod/ (mêmes noms de fichiers,
+(branche `muse`) produit un seul artefact : Linux x64 AppImage
+(`ubuntu-24.04`). 3mber Code est **Linux uniquement** : les builds
+Windows/macOS ont ete retires du workflow (choix produit). Logo
+definitif integre dans assets/prod/ (mêmes noms de fichiers,
 aucune reference de code changee).
 
 Voir aussi `MUSE_T3_INTEGRATION.md` pour l'integration CLI du bypass Muse.
