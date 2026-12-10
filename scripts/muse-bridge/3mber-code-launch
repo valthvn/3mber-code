@@ -8,7 +8,7 @@ set -uo pipefail
 
 BASE="$HOME/.local/share/opencode-tor"
 TOR="$BASE/tor/tor"
-APPIMAGE="${MBER_CODE_APPIMAGE:-$HOME/Applications/3mber-Code-x86_64.AppImage}"
+APPIMAGE="${THREEMBER_APPIMAGE:-$HOME/Applications/3mber-Code-x86_64.AppImage}"
 NODE="$(command -v node || true)"
 [ -n "$NODE" ] || NODE="$HOME/.local/share/vite-plus/js_runtime/node/26.15.0/bin/node"
 
@@ -17,7 +17,11 @@ mkdir -p "$BASE/logs"
 have_port() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
 port_pid() { ss -tlnpH "sport = :$1" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1; }
 
-STARTED=0
+# Only services we spawned ourselves are stopped on exit; pre-existing ones
+# (already running, e.g. started by a wrapper) are adopted, never killed.
+TOR_STARTED=0
+ZEN_STARTED=0
+GO_STARTED=0
 TOR_PID=""
 ZEN_PID=""
 GO_PID=""
@@ -54,11 +58,9 @@ cleanup() {
   if [ -n "$APP_PID" ]; then
     kill -KILL -- "-$APP_PID" 2>/dev/null || true
   fi
-  if [ "$STARTED" = 1 ]; then
-    for pid in "$GO_PID" "$ZEN_PID" "$TOR_PID"; do
-      [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
-    done
-  fi
+  [ "$GO_STARTED" = 1 ] && [ -n "$GO_PID" ] && kill "$GO_PID" 2>/dev/null || true
+  [ "$ZEN_STARTED" = 1 ] && [ -n "$ZEN_PID" ] && kill "$ZEN_PID" 2>/dev/null || true
+  [ "$TOR_STARTED" = 1 ] && [ -n "$TOR_PID" ] && kill "$TOR_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
 trap 'cleanup; exit 143' TERM
@@ -69,7 +71,7 @@ if ! have_port 9050; then
   : > "$BASE/logs/tor.log"
   LD_LIBRARY_PATH="$BASE/tor" setsid "$TOR" -f "$BASE/torrc" \
     >"$BASE/logs/tor.stdout" 2>&1 < /dev/null &
-  STARTED=1
+  TOR_STARTED=1
   for _ in $(seq 1 40); do
     have_port 9050 && break
     sleep 0.25
@@ -81,23 +83,24 @@ fi
 if ! have_port 8788; then
   UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 \
     setsid "$NODE" "$BASE/relay.js" >"$BASE/logs/relay-zen.log" 2>&1 < /dev/null &
-  STARTED=1
+  ZEN_STARTED=1
 fi
 if ! have_port 8789; then
   UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 \
     setsid "$NODE" "$BASE/relay.js" >"$BASE/logs/relay-go.log" 2>&1 < /dev/null &
-  STARTED=1
+  GO_STARTED=1
 fi
 for _ in $(seq 1 60); do
   have_port 8788 && have_port 8789 && break
   sleep 0.25
 done
-[ -z "$TOR_PID" ] && TOR_PID="$(port_pid 9050)"
-[ -z "$ZEN_PID" ] && ZEN_PID="$(port_pid 8788)"
-[ -z "$GO_PID" ] && GO_PID="$(port_pid 8789)"
+# Re-capture only for services we started; adopted foreign PIDs stay alone.
+[ "$TOR_STARTED" = 1 ] && [ -z "$TOR_PID" ] && TOR_PID="$(port_pid 9050)"
+[ "$ZEN_STARTED" = 1 ] && [ -z "$ZEN_PID" ] && ZEN_PID="$(port_pid 8788)"
+[ "$GO_STARTED" = 1 ] && [ -z "$GO_PID" ] && GO_PID="$(port_pid 8789)"
 
 # 3) Wait for Tor bootstrap (max ~60s) so the first Muse call does not time out
-if [ -n "$TOR_PID" ]; then
+if have_port 9050; then
   for _ in $(seq 1 120); do
     grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && break
     sleep 0.5

@@ -54,7 +54,11 @@ import {
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { GRADLE_BUILD_FILES, sharedGradleCacheWarning } from "../git/gradleCache.ts";
+import {
+  GRADLE_BUILD_FILES,
+  parseGradleUserHomeProperty,
+  sharedGradleCacheWarning,
+} from "../git/gradleCache.ts";
 import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -1154,14 +1158,32 @@ const make = Effect.gen(function* () {
           ? null
           : yield* Effect.gen(function* () {
               const worktrees = yield* projections.getThreadWorktreePaths();
-              const found = yield* Effect.forEach(GRADLE_BUILD_FILES, (file) =>
-                fileSystem.exists(path.join(worktreePath, file)),
-              );
+              const hasGradleBuildAt = (candidate: string) =>
+                Effect.forEach(
+                  GRADLE_BUILD_FILES,
+                  (file) => fileSystem.exists(path.join(candidate, file)),
+                  { concurrency: 4 },
+                ).pipe(Effect.map((found) => found.some(Boolean)));
+              // Count only worktrees that actually build with Gradle, so
+              // unrelated projects on the same machine do not false-positive.
+              const gradlePaths = new Set<string>();
+              for (const candidate of new Set(worktrees.map((entry) => entry.worktreePath))) {
+                if (yield* hasGradleBuildAt(candidate)) gradlePaths.add(candidate);
+              }
+              const currentHasGradle =
+                gradlePaths.has(worktreePath) || (yield* hasGradleBuildAt(worktreePath));
+              if (currentHasGradle) gradlePaths.add(worktreePath);
+              const propertiesHome = yield* fileSystem
+                .readFileString(path.join(worktreePath, "gradle.properties"))
+                .pipe(
+                  Effect.map(parseGradleUserHomeProperty),
+                  Effect.orElseSucceed(() => null),
+                );
               return sharedGradleCacheWarning({
                 worktreePath,
-                worktreeCount: new Set(worktrees.map((entry) => entry.worktreePath)).size,
-                hasGradleBuild: found.some(Boolean),
-                gradleUserHome: process.env.GRADLE_USER_HOME ?? null,
+                worktreeCount: gradlePaths.size,
+                hasGradleBuild: currentHasGradle,
+                gradleUserHome: process.env.GRADLE_USER_HOME ?? propertiesHome,
                 homeDir: process.env.HOME ?? "",
               });
             }).pipe(

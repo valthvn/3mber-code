@@ -114,7 +114,7 @@ export const make = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const path = environment.path;
   const homeDir = environment.homeDirectory;
-  const linuxOnly = environment.platform !== "linux";
+  const unsupportedPlatform = environment.platform !== "linux";
   const busy = yield* Ref.make(false);
 
   const fail = (message: string) => new FirstRunSetupError({ message });
@@ -144,7 +144,7 @@ export const make = Effect.gen(function* () {
 
   const computeState: Effect.Effect<DesktopFirstRunSetupState, FirstRunSetupError> = Effect.gen(
     function* () {
-      if (linuxOnly) {
+      if (unsupportedPlatform) {
         return {
           opencodeInstalled: true,
           bridgeInstalled: true,
@@ -230,7 +230,7 @@ export const make = Effect.gen(function* () {
 
   const installOpencode: Effect.Effect<DesktopFirstRunInstallResult, FirstRunSetupError> =
     Effect.gen(function* () {
-      if (linuxOnly) {
+      if (unsupportedPlatform) {
         return yield* fail("Guided setup is only available on Linux in this build.");
       }
       // Official OpenCode installer, run only on the user's explicit click.
@@ -242,7 +242,7 @@ export const make = Effect.gen(function* () {
 
   const installBridge: Effect.Effect<DesktopFirstRunInstallResult, FirstRunSetupError> =
     Effect.gen(function* () {
-      if (linuxOnly) {
+      if (unsupportedPlatform) {
         return yield* fail("Guided setup is only available on Linux in this build.");
       }
       const sourceDir = yield* bridgeSourceDir;

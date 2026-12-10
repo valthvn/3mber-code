@@ -92,5 +92,8 @@ jobs:
         run: |
           set -euo pipefail
           cp release/*-x86_64.AppImage release/3mber-Code-x86_64.AppImage
-          gh release delete continuous --yes --cleanup-tag || true
-          gh release create continuous             release/3mber-Code-x86_64.AppImage             --prerelease             --title "3mber Code (continuous)"             --notes "Rolling build of the muse branch. Download 3mber-Code-x86_64.AppImage, then run scripts/muse-bridge/install.sh (see README). Unsigned artifact, no updater."
+          if gh release view continuous >/dev/null 2>&1; then
+            gh release upload continuous release/3mber-Code-x86_64.AppImage --clobber
+          else
+            gh release create continuous release/3mber-Code-x86_64.AppImage --prerelease --title "3mber Code (continuous)" --notes "Rolling build of the muse branch. Download 3mber-Code-x86_64.AppImage, then run scripts/muse-bridge/install.sh (see README). Unsigned artifact, no updater."
+          fi

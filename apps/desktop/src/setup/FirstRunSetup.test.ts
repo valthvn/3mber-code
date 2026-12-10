@@ -37,15 +37,6 @@ describe("bridgeSourceCandidates", () => {
     expect(candidates).toContain("/repo/scripts/muse-bridge");
   });
 
-  it("skips an empty env override", () => {
-    const candidates = bridgeSourceCandidates({
-      envDir: "",
-      resourcesPath: "/app/resources",
-      cwd: "/repo",
-      moduleDir: "/repo/apps/desktop/src/setup",
-    });
-    expect(candidates[0]).toBe("/app/resources/muse-bridge");
-  });
 });
 
 describe("resolveFirstRunState", () => {

@@ -24,6 +24,12 @@ export interface GradleCacheSharing {
   readonly homeDir: string;
 }
 
+/** Reads org.gradle.user.home from gradle.properties content, when set. */
+export function parseGradleUserHomeProperty(propertiesText: string): string | null {
+  const match = /^\s*org\.gradle\.user\.home\s*=\s*(.+?)\s*$/m.exec(propertiesText);
+  return match?.[1] !== undefined && match[1] !== "" ? match[1] : null;
+}
+
 /** The warning detail for a shared Gradle cache, or null when sharing is safe. */
 export function sharedGradleCacheWarning(input: GradleCacheSharing): string | null {
   if (!input.hasGradleBuild || input.worktreeCount < 2) return null;

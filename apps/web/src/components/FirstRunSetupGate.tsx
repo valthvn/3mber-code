@@ -7,11 +7,14 @@ import type { DesktopFirstRunInstallResult, DesktopFirstRunSetupState } from "@t
 import { getFirstRunSetupBridge } from "../state/firstRunSetup";
 import { Button } from "./ui/button";
 
+// Session-scoped on purpose: an incomplete setup is offered again next
+// launch instead of being dismissed forever. Installing, or skipping for
+// this session, are the two ways out; there is no permanent hiding.
 const DISMISSED_KEY = "3mber-code:first-run-setup-dismissed";
 
 function readDismissed(): boolean {
   try {
-    return window.localStorage.getItem(DISMISSED_KEY) === "1";
+    return window.sessionStorage.getItem(DISMISSED_KEY) === "1";
   } catch {
     return false;
   }
@@ -19,7 +22,7 @@ function readDismissed(): boolean {
 
 function writeDismissed(): void {
   try {
-    window.localStorage.setItem(DISMISSED_KEY, "1");
+    window.sessionStorage.setItem(DISMISSED_KEY, "1");
   } catch {
     // Storage unavailable: the gate simply returns next launch.
   }
@@ -39,6 +42,9 @@ export function FirstRunSetupGate() {
   const [busy, setBusy] = useState<BusyStep>(null);
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Fully set up on arrival means the gate never shows; becoming complete
+  // through the buttons shows the steps done with an explicit way in.
+  const [arrivedComplete, setArrivedComplete] = useState(false);
 
   useEffect(() => {
     const bridge = getFirstRunSetupBridge();
@@ -47,7 +53,9 @@ export function FirstRunSetupGate() {
     void bridge
       .getState()
       .then((next) => {
-        if (!cancelled) setState(next);
+        if (cancelled) return;
+        setState(next);
+        if (next.opencodeInstalled && next.bridgeInstalled) setArrivedComplete(true);
       })
       .catch(() => {
         if (!cancelled) setState(null);
@@ -57,9 +65,8 @@ export function FirstRunSetupGate() {
     };
   }, []);
 
-  if (state === null || dismissed) return null;
+  if (state === null || dismissed || arrivedComplete) return null;
   const complete = state.opencodeInstalled && state.bridgeInstalled;
-  if (complete) return null;
 
   const runInstall = (step: Exclude<BusyStep, null>) => {
     const bridge = getFirstRunSetupBridge();

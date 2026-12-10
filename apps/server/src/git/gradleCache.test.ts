@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { sharedGradleCacheWarning } from "./gradleCache.ts";
+import { parseGradleUserHomeProperty, sharedGradleCacheWarning } from "./gradleCache.ts";
 
 const base = {
   worktreePath: "/repos/app-worktrees/feature-a",
@@ -29,6 +29,14 @@ describe("sharedGradleCacheWarning", () => {
   it("warns when GRADLE_USER_HOME is shared outside the worktree", () => {
     const warning = sharedGradleCacheWarning({ ...base, gradleUserHome: "/mnt/caches/gradle" });
     expect(warning).toContain("/mnt/caches/gradle");
+  });
+
+  it("parses org.gradle.user.home from gradle.properties", () => {
+    expect(parseGradleUserHomeProperty("org.gradle.daemon=true\n")).toBeNull();
+    expect(
+      parseGradleUserHomeProperty("org.gradle.user.home = ./.gradle-user-home \n"),
+    ).toBe("./.gradle-user-home");
+    expect(parseGradleUserHomeProperty("# org.gradle.user.home=/nope\n")).toBeNull();
   });
 
   it("stays quiet when GRADLE_USER_HOME lives inside the worktree", () => {
