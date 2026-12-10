@@ -284,3 +284,16 @@ it.effect("keys terminal failure items by provider turn across retries and fallb
     assert.equal(firstAttempt.ordinal, 101);
   }).pipe(Effect.provide(IdAllocator.layer)),
 );
+
+it("classifies region-unavailable model errors as model_unavailable with the fix in the message", () => {
+  const failure = makeProviderFailure({
+    message: "RegionError: This model is not available in your country",
+    class: "provider_error",
+  });
+
+  assert.equal(failure.class, "model_unavailable");
+  assert.equal(failure.code, "modelRegionUnavailable");
+  assert.equal(failure.retryable, false);
+  assert.include(failure.message, "not available in your region");
+  assert.include(failure.message, "install.sh");
+});

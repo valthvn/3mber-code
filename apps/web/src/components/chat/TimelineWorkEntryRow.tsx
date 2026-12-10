@@ -478,7 +478,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     );
   }
   if (item?.type === "error" && item.status === "failed") {
-    const warning = item.failure.class === "usage_limit";
+    const warning =
+      item.failure.class === "usage_limit" || item.failure.class === "model_unavailable";
     const resetAt = item.failure.resetAt;
     const verificationUrl = item.failure.verificationUrl;
     // The reset time is the viewer's local time; naming the zone keeps it

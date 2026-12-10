@@ -324,6 +324,12 @@ function boundedText(value: string, maxLength: number): string {
   return `${redacted.slice(0, end)}…`;
 }
 
+export const MODEL_REGION_UNAVAILABLE =
+  /regionerror|not available in your country|model[^"\n]{0,60}not available[^"\n]{0,40}region/i;
+
+const MODEL_REGION_UNAVAILABLE_MESSAGE =
+  "This model is not available in your region. Switch to another model, or install the Tor bridge (scripts/muse-bridge/install.sh) and retry.";
+
 const decodeVerificationUrl = Schema.decodeUnknownOption(GoogleAccountVerificationUrl);
 
 export function makeProviderFailure(input: {
@@ -342,17 +348,26 @@ export function makeProviderFailure(input: {
   const rawMessage = requestTooLarge
     ? REQUEST_TOO_LARGE_MESSAGE
     : (input.message ?? curated.known ?? curated.category ?? DEFAULT_PROVIDER_FAILURE_MESSAGE);
-  const message = boundedText(rawMessage, MAX_PROVIDER_FAILURE_MESSAGE_LENGTH);
-  const rawCode = input.code ?? stringField(input.cause, "code") ?? null;
+  // Region-gated models (Meta Muse in the EU) get a named, non-retryable
+  // failure with the fix in the message, instead of an opaque provider error.
+  const modelRegionUnavailable = MODEL_REGION_UNAVAILABLE.test(rawMessage);
+  const message = boundedText(
+    modelRegionUnavailable ? MODEL_REGION_UNAVAILABLE_MESSAGE : rawMessage,
+    MAX_PROVIDER_FAILURE_MESSAGE_LENGTH,
+  );
+  const rawCode =
+    input.code ??
+    stringField(input.cause, "code") ??
+    (modelRegionUnavailable ? "modelRegionUnavailable" : null);
   const code =
     rawCode === null ? null : boundedText(rawCode, MAX_PROVIDER_FAILURE_CODE_LENGTH) || null;
   const verificationUrl = Option.getOrUndefined(decodeVerificationUrl(input.verificationUrl));
 
   return {
-    class: input.class ?? "unknown",
+    class: modelRegionUnavailable ? "model_unavailable" : (input.class ?? "unknown"),
     message: message || DEFAULT_PROVIDER_FAILURE_MESSAGE,
     code,
-    retryable: requestTooLarge ? false : (input.retryable ?? null),
+    retryable: requestTooLarge || modelRegionUnavailable ? false : (input.retryable ?? null),
     ...(input.class === "usage_limit" &&
     input.resetAt != null &&
     Number.isFinite(Date.parse(input.resetAt))
@@ -393,7 +408,12 @@ export function makeProviderFailureTurnItem(input: {
     parentItemId: null,
     ordinal: input.itemOrdinal,
     status: "failed",
-    title: input.failure.class === "usage_limit" ? "Usage limit reached" : "Provider error",
+    title:
+      input.failure.class === "usage_limit"
+        ? "Usage limit reached"
+        : input.failure.class === "model_unavailable"
+          ? "Model unavailable"
+          : "Provider error",
     startedAt: input.retryStartedAt ?? input.occurredAt,
     completedAt: input.occurredAt,
     updatedAt: input.occurredAt,
