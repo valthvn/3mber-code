@@ -169,10 +169,30 @@ NODE_BIN="$(command -v node || echo "$HOME/.local/share/vite-plus/js_runtime/nod
 mkdir -p "$BASE/logs"
 have_port() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
 port_pid() { ss -tlnpH "sport = :$1" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1; }
-STARTED=0; TOR_PID=""; ZEN_PID=""; GO_PID=""; APP_PID=""; CLEANED=0
+STARTED=0; TOR_PID=""; ZEN_PID=""; GO_PID=""; APP_PID=""; APP_MOUNT=""; CLEANED=0
+# Electron's backend detaches into its own session; the AppImage mount path is
+# the only identity every app process shares, so clean up by that path.
+kill_app_mount() {
+  [ -n "$APP_MOUNT" ] || return 0
+  local sig="$1" d pid exe
+  for d in /proc/[0-9]*; do
+    pid="${d#/proc/}"
+    [ "$pid" = "$$" ] && continue
+    exe="$(readlink "$d/exe" 2>/dev/null)" || continue
+    case "$exe" in "$APP_MOUNT"/*) kill "-$sig" "$pid" 2>/dev/null || true ;; esac
+  done
+}
 cleanup() {
   [ "$CLEANED" = 1 ] && return 0; CLEANED=1
-  if [ -n "$APP_PID" ] && kill -0 "$APP_PID" 2>/dev/null; then kill "$APP_PID" 2>/dev/null || true; fi
+  kill_app_mount TERM
+  if [ -n "$APP_PID" ]; then
+    kill -TERM -- "-$APP_PID" 2>/dev/null || kill -TERM "$APP_PID" 2>/dev/null || true
+  fi
+  sleep 1
+  kill_app_mount KILL
+  if [ -n "$APP_PID" ]; then
+    kill -KILL -- "-$APP_PID" 2>/dev/null || true
+  fi
   if [ "$STARTED" = 1 ]; then
     for pid in "$GO_PID" "$ZEN_PID" "$TOR_PID"; do
       [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
@@ -210,11 +230,20 @@ if [ -n "$TOR_PID" ]; then
     sleep 0.5
   done
 fi
-"$APPIMAGE" "$@" &
+MOUNTS_BEFORE="$(ls -d /tmp/.mount_3mber-* 2>/dev/null || true)"
+setsid "$APPIMAGE" "$@" &
 APP_PID=$!
+for _ in $(seq 1 40); do
+  for m in $(ls -d /tmp/.mount_3mber-* 2>/dev/null); do
+    case " $MOUNTS_BEFORE " in
+      *" $m "*) ;;
+      *) APP_MOUNT="$m"; break 2 ;;
+    esac
+  done
+  sleep 0.25
+done
 wait "$APP_PID"
 CODE=$?
-APP_PID=""
 exit "$CODE"
 EOS
 chmod +x "$BIN/3mber-code-launch"
