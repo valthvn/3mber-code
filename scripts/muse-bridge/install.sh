@@ -201,7 +201,7 @@ fi
 if [ "$APPIMAGE" = "$HOME/Applications/3mber-Code-x86_64.AppImage" ]; then
   EXEC_LINE="$BIN/3mber-code-launch"
 else
-  EXEC_LINE="env 3MBER_APPIMAGE=$APPIMAGE $BIN/3mber-code-launch"
+  EXEC_LINE="env MBER_CODE_APPIMAGE=$APPIMAGE $BIN/3mber-code-launch"
 fi
 cat > "$APPS_DIR/app.threember.code.desktop" <<EOF
 [Desktop Entry]

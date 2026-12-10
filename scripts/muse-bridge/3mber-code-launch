@@ -8,7 +8,7 @@ set -uo pipefail
 
 BASE="$HOME/.local/share/opencode-tor"
 TOR="$BASE/tor/tor"
-APPIMAGE="${3MBER_APPIMAGE:-$HOME/Applications/3mber-Code-x86_64.AppImage}"
+APPIMAGE="${MBER_CODE_APPIMAGE:-$HOME/Applications/3mber-Code-x86_64.AppImage}"
 NODE="$(command -v node || true)"
 [ -n "$NODE" ] || NODE="$HOME/.local/share/vite-plus/js_runtime/node/26.15.0/bin/node"
 
