@@ -1079,6 +1079,8 @@ export function resolveWindowTitleThreadStatus(
     case "waiting":
       // Waiting on a child thread is still this turn, so it must not read as finished.
       return thread.runtime?.status === "running" ? resolve(THREAD_STATUS_TEXT.working) : null;
+    case "interrupted":
+      return resolve(THREAD_STATUS_TEXT.interrupted);
     default:
       return null;
   }

@@ -1,5 +1,6 @@
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
+import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -13,14 +14,15 @@ import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
  * background shell commands inside the server to outlive the turn that spawned them. */
 export const DEFAULT_OPENCODE_SERVER_IDLE_TTL = "5 minutes";
 
-const DURATION_PATTERN =
-  /^\d+(\.\d+)?\s*(millis|ms|second|seconds|minute|minutes|hour|hours)\.?$/i;
-
 export const resolveOpenCodeServerIdleTtl = (raw?: string): Duration.DurationInput => {
   const value = raw?.trim();
-  return value && DURATION_PATTERN.test(value)
-    ? (value as Duration.DurationInput)
-    : DEFAULT_OPENCODE_SERVER_IDLE_TTL;
+  if (!value) return DEFAULT_OPENCODE_SERVER_IDLE_TTL;
+  return Duration.decode(value).pipe(
+    Option.match({
+      onNone: () => DEFAULT_OPENCODE_SERVER_IDLE_TTL,
+      onSome: (duration) => duration,
+    }),
+  );
 };
 
 interface OpenCodeServerOwnerState {
@@ -54,7 +56,9 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
     Scope.close(scope, Exit.void),
   );
   const idleTtl = resolveOpenCodeServerIdleTtl(
-    input.idleTtl ?? process.env.T3_OPENCODE_SERVER_IDLE_TTL,
+    input.idleTtl ??
+      input.environment?.T3_OPENCODE_SERVER_IDLE_TTL ??
+      process.env.T3_OPENCODE_SERVER_IDLE_TTL,
   );
   const mutex = yield* Semaphore.make(1);
   const state: OpenCodeServerOwnerState = {

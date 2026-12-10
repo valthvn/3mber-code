@@ -6203,7 +6203,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           switch (kind) {
             case "abandoned-runs":
               return sql`
-                SELECT thread_id FROM orchestration_v2_projection_runs
+                SELECT DISTINCT thread_id FROM orchestration_v2_projection_runs
                 WHERE status IN ('preparing', 'starting', 'running', 'waiting')
               `;
             case "queued-runs":

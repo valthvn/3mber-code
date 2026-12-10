@@ -12,6 +12,7 @@ export const THREAD_STATUS_TEXT = {
   input: msg("Needs your input"),
   done: msg("Done"),
   failed: msg("Failed"),
+  interrupted: msg("Interrupted"),
   stopped: msg("Stopped"),
 } as const;
 

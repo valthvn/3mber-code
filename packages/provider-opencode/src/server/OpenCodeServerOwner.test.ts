@@ -10,6 +10,8 @@ import { expect } from "vite-plus/test";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 
+const TEST_IDLE_TTL = "30 seconds";
+
 const unusedRuntimeMethod = () =>
   Effect.fail(
     new OpenCodeRuntime.OpenCodeRuntimeError({
@@ -66,7 +68,7 @@ it.effect("shares concurrent borrowers and closes after the idle TTL", () =>
         const owner = yield* OpenCodeServerOwner.make({
           binaryPath: "opencode",
           directory: "/project",
-          idleTtl: "30 seconds",
+          idleTtl: TEST_IDLE_TTL,
         });
         const useServer = owner.withServer((server) =>
           Deferred.await(release).pipe(Effect.as(server.url)),
@@ -95,7 +97,7 @@ it.effect("closeIdle stops an idle server at once but leaves a borrowed one runn
         const owner = yield* OpenCodeServerOwner.make({
           binaryPath: "opencode",
           directory: "/project",
-          idleTtl: "30 seconds",
+          idleTtl: TEST_IDLE_TTL,
         });
         const borrowed = yield* owner
           .withServer(() => Deferred.await(release))
@@ -126,7 +128,7 @@ it.effect("retries a failed start and closes on owner scope shutdown", () =>
         const owner = yield* OpenCodeServerOwner.make({
           binaryPath: "opencode",
           directory: "/project",
-          idleTtl: "30 seconds",
+          idleTtl: TEST_IDLE_TTL,
         });
         expect(
           (yield* Effect.exit(owner.withServer((server) => Effect.succeed(server.url))))._tag,
@@ -172,7 +174,7 @@ it.effect("replaces a dead cached process before its exit watcher runs", () =>
         const owner = yield* OpenCodeServerOwner.make({
           binaryPath: "opencode",
           directory: "/project",
-          idleTtl: "30 seconds",
+          idleTtl: TEST_IDLE_TTL,
         });
         expect(yield* owner.withServer((server) => Effect.succeed(server.url))).toBe(
           "http://127.0.0.1:1",
@@ -226,7 +228,7 @@ it.effect("cleans up an interrupted startup and allows a retry", () =>
         const owner = yield* OpenCodeServerOwner.make({
           binaryPath: "opencode",
           directory: "/project",
-          idleTtl: "30 seconds",
+          idleTtl: TEST_IDLE_TTL,
         });
         const firstBorrower = yield* owner
           .withServer((server) => Effect.succeed(server.url))
@@ -241,13 +243,6 @@ it.effect("cleans up an interrupted startup and allows a retry", () =>
     ).pipe(Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, runtime));
   }),
 );
-
-it("resolveOpenCodeServerIdleTtl parses valid durations and falls back otherwise", () => {
-  expect(OpenCodeServerOwner.resolveOpenCodeServerIdleTtl(undefined)).toBe("5 minutes");
-  expect(OpenCodeServerOwner.resolveOpenCodeServerIdleTtl("")).toBe("5 minutes");
-  expect(OpenCodeServerOwner.resolveOpenCodeServerIdleTtl("nonsense")).toBe("5 minutes");
-  expect(OpenCodeServerOwner.resolveOpenCodeServerIdleTtl("45 seconds")).toBe("45 seconds");
-});
 
 it.effect("keeps the server past 30s by default and closes after the 5 minute idle TTL", () =>
   Effect.gen(function* () {

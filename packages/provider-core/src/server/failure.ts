@@ -1,5 +1,6 @@
 import {
   GoogleAccountVerificationUrl,
+  isModelUnavailableFailureClass,
   type NodeId,
   type OrchestrationV2ProviderFailure,
   type OrchestrationV2ProviderFailureClass,
@@ -352,7 +353,9 @@ export function makeProviderFailure(input: {
   // failure with the fix in the message, instead of an opaque provider error.
   const modelRegionUnavailable = MODEL_REGION_UNAVAILABLE.test(rawMessage);
   const message = boundedText(
-    modelRegionUnavailable ? MODEL_REGION_UNAVAILABLE_MESSAGE : rawMessage,
+    modelRegionUnavailable
+      ? `${MODEL_REGION_UNAVAILABLE_MESSAGE} Original error: ${rawMessage}`
+      : rawMessage,
     MAX_PROVIDER_FAILURE_MESSAGE_LENGTH,
   );
   const rawCode =
@@ -411,7 +414,7 @@ export function makeProviderFailureTurnItem(input: {
     title:
       input.failure.class === "usage_limit"
         ? "Usage limit reached"
-        : input.failure.class === "model_unavailable"
+        : isModelUnavailableFailureClass(input.failure.class)
           ? "Model unavailable"
           : "Provider error",
     startedAt: input.retryStartedAt ?? input.occurredAt,

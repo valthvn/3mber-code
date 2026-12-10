@@ -8,6 +8,7 @@ import {
   userInputRequestQuestions,
 } from "@t3tools/client-runtime/work-log/user-input";
 import {
+  isModelUnavailableFailureClass,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
   type ThreadId,
@@ -479,7 +480,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   }
   if (item?.type === "error" && item.status === "failed") {
     const warning =
-      item.failure.class === "usage_limit" || item.failure.class === "model_unavailable";
+      item.failure.class === "usage_limit" || isModelUnavailableFailureClass(item.failure.class);
     const resetAt = item.failure.resetAt;
     const verificationUrl = item.failure.verificationUrl;
     // The reset time is the viewer's local time; naming the zone keeps it

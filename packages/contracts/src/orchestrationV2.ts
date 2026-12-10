@@ -1875,6 +1875,10 @@ export const OrchestrationV2ProviderFailureClass = Schema.Literals([
 ]);
 export type OrchestrationV2ProviderFailureClass = typeof OrchestrationV2ProviderFailureClass.Type;
 
+export const isModelUnavailableFailureClass = (
+  failureClass: OrchestrationV2ProviderFailureClass,
+): boolean => failureClass === "model_unavailable";
+
 const OrchestrationV2ProviderFailureMessage = TrimmedNonEmptyString.check(
   Schema.isMaxLength(4_096),
 );

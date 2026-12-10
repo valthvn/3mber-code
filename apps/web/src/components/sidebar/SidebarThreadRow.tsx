@@ -937,10 +937,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const ms = Date.now() - Date.parse(startedAt);
     if (!Number.isFinite(ms) || ms < 0) return null;
     const seconds = Math.floor(ms / 1000);
-    if (seconds < 60) return `${seconds}s`;
+    if (seconds < 60) return gt({ context: "elapsed time, seconds" })`${{ seconds }}s`;
     const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `${minutes}m`;
-    return `${Math.floor(minutes / 60)}h${minutes % 60}m`;
+    if (minutes < 60) return gt({ context: "elapsed time, minutes" })`${{ minutes }}m`;
+    return gt({ context: "elapsed time, hours and minutes" })`${{
+      hours: Math.floor(minutes / 60),
+    }}h ${{ minutes: String(minutes % 60).padStart(2, "0") }}m`;
   })();
   const runStatus =
     status === "preparing" || status === "working"
