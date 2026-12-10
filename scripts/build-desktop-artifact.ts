@@ -1109,7 +1109,7 @@ export const DESKTOP_EXTRA_RESOURCES = [
 ] as const;
 export const MUSE_BRIDGE_EXTRA_RESOURCES = [
   {
-    from: "scripts/muse-bridge",
+    from: "apps/desktop/prod-resources/muse-bridge",
     to: "muse-bridge",
     filter: ["install.sh", "relay.js", "opencode-muse", "opencode-muse-t3", "3mber-code-launch"],
   },
@@ -4036,6 +4036,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   // electron-builder is filtering out stageResourcesDir directory in the AppImage for production
   const stageProdResourcesDir = path.join(stageAppDir, "apps/desktop/prod-resources");
   yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
+  // 3mber fork: stage the Muse bridge installer beside the other prod
+  // resources so the packaged app can run guided first-run setup. The
+  // canonical source stays scripts/muse-bridge in the repo.
+  yield* fs.copy(
+    path.join(repoRoot, "scripts/muse-bridge"),
+    path.join(stageProdResourcesDir, "muse-bridge"),
+  );
 
   const configuredMacPasskeySigning =
     options.platform === "mac" && options.signed
