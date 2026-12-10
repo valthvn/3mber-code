@@ -1,4 +1,5 @@
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -8,7 +9,19 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 
-const OPENCODE_SERVER_IDLE_TTL = "30 seconds";
+/** Default grace before an unborrowed OpenCode server is stopped. Long enough for
+ * background shell commands inside the server to outlive the turn that spawned them. */
+export const DEFAULT_OPENCODE_SERVER_IDLE_TTL = "5 minutes";
+
+const DURATION_PATTERN =
+  /^\d+(\.\d+)?\s*(millis|ms|second|seconds|minute|minutes|hour|hours)\.?$/i;
+
+export const resolveOpenCodeServerIdleTtl = (raw?: string): Duration.DurationInput => {
+  const value = raw?.trim();
+  return value && DURATION_PATTERN.test(value)
+    ? (value as Duration.DurationInput)
+    : DEFAULT_OPENCODE_SERVER_IDLE_TTL;
+};
 
 interface OpenCodeServerOwnerState {
   server: OpenCodeRuntime.OpenCodeServerProcess | null;
@@ -31,6 +44,7 @@ export class OpenCodeServerOwner extends Context.Service<
 export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
   readonly binaryPath: string;
   readonly directory: string;
+  readonly idleTtl?: string;
   readonly serverPassword?: string;
   readonly environment?: NodeJS.ProcessEnv;
   readonly verify?: (url: string) => Effect.Effect<string, OpenCodeRuntime.OpenCodeRuntimeError>;
@@ -38,6 +52,9 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
   const runtime = yield* OpenCodeRuntime.OpenCodeRuntime;
   const ownerScope = yield* Effect.acquireRelease(Scope.make(), (scope) =>
     Scope.close(scope, Exit.void),
+  );
+  const idleTtl = resolveOpenCodeServerIdleTtl(
+    input.idleTtl ?? process.env.T3_OPENCODE_SERVER_IDLE_TTL,
   );
   const mutex = yield* Semaphore.make(1);
   const state: OpenCodeServerOwnerState = {
@@ -140,7 +157,7 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
           return;
         }
         yield* cancelIdleClose();
-        state.idleCloseFiber = yield* Effect.sleep(OPENCODE_SERVER_IDLE_TTL).pipe(
+        state.idleCloseFiber = yield* Effect.sleep(idleTtl).pipe(
           Effect.andThen(
             mutex.withPermit(
               Effect.gen(function* () {
@@ -195,6 +212,7 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
 export const layer = (input: {
   readonly binaryPath: string;
   readonly directory: string;
+  readonly idleTtl?: string;
   readonly serverPassword?: string;
   readonly environment?: NodeJS.ProcessEnv;
   readonly verify?: (url: string) => Effect.Effect<string, OpenCodeRuntime.OpenCodeRuntimeError>;
