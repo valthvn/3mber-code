@@ -358,6 +358,24 @@ export const DesktopCliCommandStateSchema = Schema.Struct({
 });
 export type DesktopCliCommandState = typeof DesktopCliCommandStateSchema.Type;
 
+/** First-run prerequisites for the OpenCode-only fork: CLI present, Muse bridge present. */
+export const DesktopFirstRunSetupStateSchema = Schema.Struct({
+  opencodeInstalled: Schema.Boolean,
+  bridgeInstalled: Schema.Boolean,
+  /** The build ships the bridge installer resources (packaged app or repo checkout). */
+  bridgeSourceAvailable: Schema.Boolean,
+});
+export type DesktopFirstRunSetupState = typeof DesktopFirstRunSetupStateSchema.Type;
+
+/** Outcome of one guided install step; `output` is a bounded tail of the installer log. */
+export const DesktopFirstRunInstallResultSchema = Schema.Struct({
+  ok: Schema.Boolean,
+  output: Schema.String,
+  error: Schema.NullOr(Schema.String),
+  state: DesktopFirstRunSetupStateSchema,
+});
+export type DesktopFirstRunInstallResult = typeof DesktopFirstRunInstallResultSchema.Type;
+
 export interface DesktopUpdateActionResult {
   accepted: boolean;
   completed: boolean;
@@ -1266,6 +1284,12 @@ export interface DesktopBridge {
     install: () => Promise<DesktopCliCommandState>;
     uninstall: () => Promise<DesktopCliCommandState>;
     addToPath: () => Promise<DesktopCliCommandState>;
+  };
+  /** Guided first-run setup (OpenCode CLI, then Muse bridge). Absent in older desktop builds. */
+  firstRunSetup?: {
+    getState: () => Promise<DesktopFirstRunSetupState>;
+    installOpencode: () => Promise<DesktopFirstRunInstallResult>;
+    installBridge: () => Promise<DesktopFirstRunInstallResult>;
   };
   webLinks: {
     setReady: (ready: boolean) => Promise<void>;
