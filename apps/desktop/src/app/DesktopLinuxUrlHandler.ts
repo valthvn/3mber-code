@@ -108,6 +108,12 @@ function parseUrlHandlerExecTarget(entry: string): string | null {
   ).replaceAll("%%", "%");
 }
 
+/** Per-machine launcher (Tor+relais) used as Exec when present, ahead of the AppImage handler. */
+export const localDesktopLauncherPath = (
+  homeDirectory: string,
+  join: (...segments: ReadonlyArray<string>) => string,
+): string => join(homeDirectory, ".local", "bin", "3mber-code-launch");
+
 export const appImageUrlHandlerPath = (
   applicationsDir: string,
   desktopEntryName: string,
@@ -127,7 +133,7 @@ export function renderAppImageUrlHandler(input: {
 }): string {
   return [
     "#!/bin/sh",
-    "# Written by T3 Code: opens links in the AppImage without mounting it again.",
+    "# Written by 3mber Code: opens links in the AppImage without mounting it again.",
     `app=${shellWord(input.appImagePath)}`,
     `exe=${shellWord(input.executablePath)}`,
     `pid=${input.pid}`,
@@ -217,8 +223,15 @@ export const make = Effect.gen(function* () {
     // /tmp/.mount_* path — the handler must reach the AppImage itself.
     const launcherPath = Option.getOrUndefined(environment.desktopLauncherPath);
     const appImagePath = Option.getOrUndefined(environment.appImagePath);
-    let execTarget = launcherPath ?? process.execPath;
-    if (launcherPath === undefined && appImagePath !== undefined) {
+    const localLauncherPath = localDesktopLauncherPath(
+      environment.homeDirectory,
+      environment.path.join,
+    );
+    const hasLocalLauncher =
+      launcherPath === undefined &&
+      (yield* fileSystem.exists(localLauncherPath).pipe(Effect.orElseSucceed(() => false)));
+    let execTarget = launcherPath ?? (hasLocalLauncher ? localLauncherPath : process.execPath);
+    if (launcherPath === undefined && !hasLocalLauncher && appImagePath !== undefined) {
       const script = renderAppImageUrlHandler({
         appImagePath,
         executablePath: process.execPath,

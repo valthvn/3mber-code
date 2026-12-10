@@ -16,6 +16,7 @@ import { trimmedString } from "./DesktopConfig.ts";
 import { resolveDesktopAppBranding } from "./DesktopEnvironment.ts";
 import {
   appImageUrlHandlerPath,
+  localDesktopLauncherPath,
   renderAppImageUrlHandler,
   renderUrlHandlerDesktopEntry,
   replacedVersionedAppImagePath,
@@ -141,9 +142,18 @@ export const make = Effect.gen(function* () {
             }
           } catch {}
         }
+        const localLauncherPath = localDesktopLauncherPath(homeDirectory, NodePath.posix.join);
+        const hasLocalLauncher =
+          Option.isNone(linuxDesktopEntryConfig.launcherPath) &&
+          NodeFS.existsSync(localLauncherPath);
         let execTarget =
-          Option.getOrUndefined(linuxDesktopEntryConfig.launcherPath) ?? process.execPath;
-        if (Option.isNone(linuxDesktopEntryConfig.launcherPath) && Option.isSome(appImagePath)) {
+          Option.getOrUndefined(linuxDesktopEntryConfig.launcherPath) ??
+          (hasLocalLauncher ? localLauncherPath : process.execPath);
+        if (
+          Option.isNone(linuxDesktopEntryConfig.launcherPath) &&
+          !hasLocalLauncher &&
+          Option.isSome(appImagePath)
+        ) {
           const handlerPath = appImageUrlHandlerPath(
             applicationsDir,
             linux.linuxDesktopEntryName,
