@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# 3mber Code launcher: starts Tor (US exit) + the zen/go relays at app launch
+# and stops them when the app closes. If they are already running (started
+# another way), they are left alone on exit.
+# Processes started here are found again by port (ss); only their captured
+# PIDs are stopped during cleanup.
+set -uo pipefail
+
+BASE="$HOME/.local/share/opencode-tor"
+TOR="$BASE/tor/tor"
+APPIMAGE="${3MBER_APPIMAGE:-$HOME/Applications/3mber-Code-x86_64.AppImage}"
+NODE="$(command -v node || true)"
+[ -n "$NODE" ] || NODE="$HOME/.local/share/vite-plus/js_runtime/node/26.15.0/bin/node"
+
+mkdir -p "$BASE/logs"
+
+have_port() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
+port_pid() { ss -tlnpH "sport = :$1" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1; }
+
+STARTED=0
+TOR_PID=""
+ZEN_PID=""
+GO_PID=""
+APP_PID=""
+APP_MOUNT=""
+CLEANED=0
+
+# Signal every process running from the AppImage mount point. Electron's
+# backend detaches into its own session, so a process-group kill alone misses
+# it; the mount path is the only identity shared by all app processes.
+kill_app_mount() {
+  [ -n "$APP_MOUNT" ] || return 0
+  local sig="$1" d pid exe
+  for d in /proc/[0-9]*; do
+    pid="${d#/proc/}"
+    [ "$pid" = "$$" ] && continue
+    exe="$(readlink "$d/exe" 2>/dev/null)" || continue
+    case "$exe" in "$APP_MOUNT"/*) kill "-$sig" "$pid" 2>/dev/null || true ;; esac
+  done
+}
+
+cleanup() {
+  [ "$CLEANED" = 1 ] && return 0
+  CLEANED=1
+  kill_app_mount TERM
+  # The app runs in its own session (setsid), so PID == PGID. Killing the
+  # group cleans up the AppImage runtime and its direct children when the
+  # window-close path did not. Best effort: ESRCH is expected on a normal close.
+  if [ -n "$APP_PID" ]; then
+    kill -TERM -- "-$APP_PID" 2>/dev/null || kill -TERM "$APP_PID" 2>/dev/null || true
+  fi
+  sleep 1
+  kill_app_mount KILL
+  if [ -n "$APP_PID" ]; then
+    kill -KILL -- "-$APP_PID" 2>/dev/null || true
+  fi
+  if [ "$STARTED" = 1 ]; then
+    for pid in "$GO_PID" "$ZEN_PID" "$TOR_PID"; do
+      [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+    done
+  fi
+}
+trap cleanup EXIT
+trap 'cleanup; exit 143' TERM
+trap 'cleanup; exit 130' INT
+
+# 1) Tor when port 9050 is closed
+if ! have_port 9050; then
+  : > "$BASE/logs/tor.log"
+  LD_LIBRARY_PATH="$BASE/tor" setsid "$TOR" -f "$BASE/torrc" \
+    >"$BASE/logs/tor.stdout" 2>&1 < /dev/null &
+  STARTED=1
+  for _ in $(seq 1 40); do
+    have_port 9050 && break
+    sleep 0.25
+  done
+  TOR_PID="$(port_pid 9050)"
+fi
+
+# 2) Relays when their ports are closed
+if ! have_port 8788; then
+  UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 \
+    setsid "$NODE" "$BASE/relay.js" >"$BASE/logs/relay-zen.log" 2>&1 < /dev/null &
+  STARTED=1
+fi
+if ! have_port 8789; then
+  UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 \
+    setsid "$NODE" "$BASE/relay.js" >"$BASE/logs/relay-go.log" 2>&1 < /dev/null &
+  STARTED=1
+fi
+for _ in $(seq 1 60); do
+  have_port 8788 && have_port 8789 && break
+  sleep 0.25
+done
+[ -z "$TOR_PID" ] && TOR_PID="$(port_pid 9050)"
+[ -z "$ZEN_PID" ] && ZEN_PID="$(port_pid 8788)"
+[ -z "$GO_PID" ] && GO_PID="$(port_pid 8789)"
+
+# 3) Wait for Tor bootstrap (max ~60s) so the first Muse call does not time out
+if [ -n "$TOR_PID" ]; then
+  for _ in $(seq 1 120); do
+    grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && break
+    sleep 0.5
+  done
+fi
+
+# 4) App in the foreground; the EXIT trap stops the services started here.
+# setsid gives the app its own process group so a crashed runtime cannot leave
+# an orphaned backend behind (see cleanup).
+MOUNTS_BEFORE="$(ls -d /tmp/.mount_3mber-* 2>/dev/null || true)"
+setsid "$APPIMAGE" "$@" &
+APP_PID=$!
+# Remember which FUSE mount this launch created, before the window opens.
+for _ in $(seq 1 40); do
+  for m in $(ls -d /tmp/.mount_3mber-* 2>/dev/null); do
+    case " $MOUNTS_BEFORE " in
+      *" $m "*) ;;
+      *) APP_MOUNT="$m"; break 2 ;;
+    esac
+  done
+  sleep 0.25
+done
+wait "$APP_PID"
+CODE=$?
+exit "$CODE"

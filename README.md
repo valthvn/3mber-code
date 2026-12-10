@@ -40,7 +40,7 @@ Au lancement depuis le raccourci menu, le **lanceur démarre Tor + les relais** 
 
 ### 1. Récupérer l'AppImage
 
-Ouvre le dernier run vert du workflow [Build 3mber Code desktop (Linux)](https://github.com/valthvn/t3code-muse/actions/workflows/build-desktop-3mber.yml), section **Artifacts** → `3mber-code-linux-x64-appimage`. Dépose le fichier dans `~/Applications/` :
+Télécharge `3mber-Code-x86_64.AppImage` depuis la [release continue](https://github.com/valthvn/t3code-muse/releases/tag/continuous) (build roulant de la branche `muse`, renouvelé à chaque push). Dépose le fichier dans `~/Applications/` :
 
 ```bash
 mkdir -p ~/Applications
@@ -48,9 +48,16 @@ mv ~/Téléchargements/3mber-Code-*-x86_64.AppImage ~/Applications/3mber-Code-x8
 chmod +x ~/Applications/3mber-Code-x86_64.AppImage
 ```
 
-### 2. Installer le bridge Muse
+### 2. Premier lancement : installeurs intégrés
 
-Le backend est **dans** l'AppImage, mais le bypass (Tor + relais + wrappers) est un setup machine : il est fourni dans ce repo.
+Au premier lancement sur une machine neuve, l'app affiche un écran de configuration **avant** l'écran principal :
+
+1. **Installer OpenCode** (si absent) : lance l'installateur officiel (`curl -fsSL https://opencode.ai/install | bash`). Pense ensuite à t'authentifier : `opencode auth login`.
+2. **Installer le bridge Muse** (Tor + relais) : exécute le script d'installation livré avec l'app.
+
+« Passer pour l'instant » reste possible ; l'écran ne réapparaît plus ensuite. Sans bridge, l'app fonctionne normalement mais les modèles `muse-*` renvoient `RegionError` depuis l'Europe.
+
+Le backend est **dans** l'AppImage, mais le bypass (Tor + relais + wrappers) est un setup machine : il est fourni dans ce repo et peut aussi s'installer en ligne de commande (bloc ci-dessous, équivalent aux boutons, si tu préfères le terminal).
 
 ```bash
 git clone https://github.com/valthvn/t3code-muse.git
@@ -80,7 +87,7 @@ opencode-muse run --model opencode-go/muse-ember-1.1-free "Réponds exactement :
 
 ## Build depuis les sources
 
-Aucune compilation locale n'est nécessaire : pousse sur la branche `muse` (ou lance `workflow_dispatch`), GitHub Actions build l'AppImage sur `ubuntu-24.04` (plafond glibc 2.39 du packaging) et la publie en artefact (30 jours). Détails dans [MUSE_T3_INTEGRATION.md](./MUSE_T3_INTEGRATION.md).
+Aucune compilation locale n'est nécessaire : pousse sur la branche `muse` (ou lance `workflow_dispatch`), GitHub Actions build l'AppImage sur `ubuntu-24.04` (plafond glibc 2.39 du packaging), la publie en artefact (30 jours) et la pousse sur la release continue. Détails dans [MUSE_T3_INTEGRATION.md](./MUSE_T3_INTEGRATION.md).
 
 ## Dépannage
 
@@ -97,9 +104,10 @@ Logs utiles : `~/.local/share/opencode-tor/logs/` (tor, relais, appels provider)
 
 ## Limitations
 
-- Linux x86_64 uniquement, build **non signé** (artefact CI, pas un installeur)
+- Linux x86_64 uniquement, build **non signé** (AppImage de la release continue, pas un installeur)
 - Provider unique : OpenCode (les autres providers amont sont retirés des réglages)
-- Le bridge s'installe par machine (script ci-dessus) ; le CLI OpenCode et son compte restent à provisionner
+- Le bridge s'installe par machine (boutons au premier lancement ou script ci-dessus) ; le CLI OpenCode et son compte restent à provisionner. Désinstallation : `bash scripts/muse-bridge/install.sh --uninstall` (`--purge` pour tout effacer)
+- Le bridge contourne une restriction géographique du fournisseur de modèles (sortie Tor US) ; vérifie que ton usage est compatible avec ses conditions
 - Les caches Gradle/Loom restent partagés par défaut entre worktrees : l'app le signale, l'isolation se fait via `GRADLE_USER_HOME`
 - Fork personnel, sans support ni garantie ; l'updater automatique et la télémétrie T3 sont retirés
 

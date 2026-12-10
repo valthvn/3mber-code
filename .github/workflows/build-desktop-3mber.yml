@@ -12,7 +12,7 @@ on:
       - muse
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: 3mber-desktop-${{ github.ref }}
@@ -82,3 +82,15 @@ jobs:
           path: release/*.AppImage
           if-no-files-found: error
           retention-days: 30
+
+      # Permanent download next to the ephemeral artifact above: a rolling
+      # prerelease whose asset keeps a stable name for README links.
+      - name: Publish rolling release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp release/*-x86_64.AppImage release/3mber-Code-x86_64.AppImage
+          gh release delete continuous --yes --cleanup-tag || true
+          gh release create continuous             release/3mber-Code-x86_64.AppImage             --prerelease             --title "3mber Code (continuous)"             --notes "Rolling build of the muse branch. Download 3mber-Code-x86_64.AppImage, then run scripts/muse-bridge/install.sh (see README). Unsigned artifact, no updater."

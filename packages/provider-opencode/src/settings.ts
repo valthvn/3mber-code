@@ -19,7 +19,8 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
     binaryPath: makeBinaryPathSetting("~/.local/bin/opencode-muse-t3").pipe(
       Schema.annotateKey({
         title: "Binary path",
-        description: "Wrapper qui demarre Tor + les relais Muse puis lance OpenCode.",
+        description:
+          "Starts Tor + the Muse relays, then launches OpenCode. Leave empty to use the bridge wrapper when installed, otherwise the system OpenCode CLI.",
         providerSettingsForm: {
           placeholder: "~/.local/bin/opencode-muse-t3",
           clearWhenEmpty: "omit",

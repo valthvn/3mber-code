@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Wrapper OpenCode pour T3 Code ("muse").
-# - demarre Tor (exit US) + les 2 relais locaux si besoin
-# - force OPENCODE_CONFIG / OPENCODE_CONFIG_CONTENT vers tor.json (baseURL -> relais)
-# - exec opencode "$@"  (T3 appelle: opencode serve --hostname=... --port=...)
-# Ne pas utiliser pour le CLI interactif: voir ~/.local/bin/opencode-muse.
+# OpenCode wrapper for 3mber Code: starts Tor (US exit) + the local relays when
+# needed, forces the relay config, then execs the real OpenCode CLI.
+# 3mber Code spawns this as: opencode-muse-t3 serve --hostname=... --port=...
+# For interactive CLI use, see opencode-muse instead.
 set -euo pipefail
 
 BASE="$HOME/.local/share/opencode-tor"
@@ -37,7 +36,6 @@ start_relays() {
 wait_tor() {
   for _ in $(seq 1 180); do
     grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && return 0
-    have_port 9050 && grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && return 0
     sleep 0.5
   done
 }
@@ -49,7 +47,8 @@ wait_relays() {
   done
 }
 
-# Toujours lancer les services; n'attendre le bootstrap que pour `serve`.
+# Always start the services; only wait for bootstrap on `serve`
+# (version probes have a short timeout and must not wait on Tor).
 start_tor
 start_relays
 
@@ -62,7 +61,7 @@ if [ "$NEED_SERVE" = "1" ]; then
   wait_relays
 fi
 
-# Notre config doit gagner: T3 injecte OPENCODE_CONFIG_CONTENT="{}" par defaut.
+# Our config must win: the app injects OPENCODE_CONFIG_CONTENT="{}" by default.
 export OPENCODE_CONFIG="$CONFIG"
 export OPENCODE_CONFIG_CONTENT="$(cat "$CONFIG")"
 
@@ -74,6 +73,6 @@ if [ -z "$OPENCODE_BIN" ]; then
   OPENCODE_BIN="$HOME/.opencode/bin/opencode"
 fi
 
-echo "[opencode-muse-t3] OPENCODE_CONFIG=$OPENCODE_CONFIG bin=$OPENCODE_BIN args=$*" >&2
+# Diagnostics: log argv only (no secrets; the server password travels by env).
 echo "$(date -Is 2>/dev/null || echo now) args=$*" >> "$BASE/logs/t3-calls.log"
 exec "$OPENCODE_BIN" "$@"

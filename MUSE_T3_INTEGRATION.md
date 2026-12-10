@@ -75,8 +75,8 @@ n'apparaissent pas dans l'UI et ne lancent aucun process.
 
 ### Wrapper
 
-`~/.local/bin/opencode-muse-t3` (source versionnée : `packaging/muse/opencode-muse-t3`,
-installation : `packaging/muse/install-muse-t3.sh`) :
+`~/.local/bin/opencode-muse-t3` (source versionnée unique : `scripts/muse-bridge/opencode-muse-t3`,
+installée par `scripts/muse-bridge/install.sh` qui copie aussi `opencode-muse` et `3mber-code-launch`) :
 
 1. démarre Tor Expert Bundle si `127.0.0.1:9050` est fermé (`setsid`, `ExitNodes {us}`) ;
 2. démarre les 2 relais si besoin :
@@ -121,8 +121,7 @@ packages/contracts/src/model.ts                             noms/modèles par d�
 packages/contracts/src/settings.ts                          activation par défaut OpenCode
 packages/provider-opencode/src/settings.ts                  wrapper + enabled
 packages/provider-opencode/src/server/driver.ts             normalisation binaryPath
-packaging/muse/opencode-muse-t3                            wrapper (source)
-packaging/muse/install-muse-t3.sh                          installeur wrapper
+scripts/muse-bridge/{install.sh,relay.js,opencode-muse,opencode-muse-t3,3mber-code-launch}  bridge (source unique)
 MUSE_T3_INTEGRATION.md                                      ce document
 ```
 
@@ -138,7 +137,7 @@ cd /home/valentint/t3code-muse
 vp i
 
 # 3. Wrapper Muse
-bash packaging/muse/install-muse-t3.sh
+bash scripts/muse-bridge/install.sh
 ~/.local/bin/opencode-muse-t3 --version   # doit afficher opencode v2.x
 
 # 4. Typecheck

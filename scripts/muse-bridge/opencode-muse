@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# OpenCode CLI routed through Tor (US exit), bypassing the RegionError on
+# Meta models (muse-*, fledge-*). Two relays: 8788 -> /zen/v1 (opencode),
+# 8789 -> /zen/go/v1 (opencode-go). No root, no account.
+# Usage: opencode-muse [opencode args...]
+set -euo pipefail
+
+BASE="$HOME/.local/share/opencode-tor"
+TOR="$BASE/tor/tor"
+TORRC="$BASE/torrc"
+
+mkdir -p "$BASE/logs"
+
+have_port() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
+
+# 1) Tor
+if ! have_port 9050; then
+  : > "$BASE/logs/tor.log"
+  LD_LIBRARY_PATH="$BASE/tor" setsid "$TOR" -f "$TORRC" \
+    >"$BASE/logs/tor.stdout" 2>&1 < /dev/null &
+fi
+
+# Wait for full Tor bootstrap (max ~60s)
+for _ in $(seq 1 120); do
+  grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && break
+  sleep 0.5
+done
+
+# 2) Relays: zen (opencode) on 8788, go (opencode-go) on 8789
+if ! have_port 8788; then
+  UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 \
+    setsid node "$BASE/relay.js" >"$BASE/logs/relay-zen.log" 2>&1 < /dev/null &
+fi
+if ! have_port 8789; then
+  UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 \
+    setsid node "$BASE/relay.js" >"$BASE/logs/relay-go.log" 2>&1 < /dev/null &
+fi
+for _ in $(seq 1 60); do
+  have_port 8788 && have_port 8789 && break
+  sleep 0.25
+done
+
+# 3) OpenCode with the relay config, private server
+export OPENCODE_CONFIG="$BASE/tor.json"
+exec opencode --standalone "$@"
