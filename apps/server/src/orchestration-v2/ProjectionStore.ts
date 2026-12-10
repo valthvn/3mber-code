@@ -214,6 +214,7 @@ export const ProjectionStoreV2Error = Schema.Union([
 export type ProjectionStoreV2Error = typeof ProjectionStoreV2Error.Type;
 
 export type ProjectionRecoveryKind =
+  | "abandoned-runs"
   | "queued-runs"
   | "runtime"
   | "restart-continuations"
@@ -6200,6 +6201,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       ) {
         const candidates = (() => {
           switch (kind) {
+            case "abandoned-runs":
+              return sql`
+                SELECT thread_id FROM orchestration_v2_projection_runs
+                WHERE status IN ('preparing', 'starting', 'running', 'waiting')
+              `;
             case "queued-runs":
               return sql`
                 SELECT thread_id FROM orchestration_v2_projection_runs

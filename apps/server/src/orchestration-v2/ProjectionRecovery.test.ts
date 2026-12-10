@@ -420,6 +420,7 @@ it.effect("selects unfinished recovery work without reading settled thread histo
       recoveryState.runs.map((run) => run.id),
       [RunId.make(`run:${queued}:2`)],
     );
+    assert.deepEqual(yield* projections.getRecoveryThreadIds("abandoned-runs"), [blocked]);
     assert.deepEqual(yield* projections.getUnreadableThreadIds(), [
       queued,
       ThreadId.make("thread:recovery:settled-599"),

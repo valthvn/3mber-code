@@ -18671,6 +18671,45 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   );
 
   const recoverDelegatedTasks = Effect.gen(function* () {
+    // Runs left active by a previous server process have no live fiber here.
+    // Settle the newest through the restart-interrupt path (which may queue a
+    // provider restart continuation) instead of leaving them "running" forever.
+    yield* projectionStore.getRecoveryThreadIds("abandoned-runs").pipe(
+      Effect.tap((threadIds) =>
+        Effect.annotateCurrentSpan("recovery.abandonedRunThreads", threadIds.length),
+      ),
+      Effect.flatMap((threadIds) =>
+        Effect.forEach(
+          threadIds,
+          (threadId) =>
+            Effect.gen(function* () {
+              const projection = yield* projectionStore.getThreadRecords(threadId, ["runs"]);
+              const abandoned = projection.runs
+                .filter((run) => isActiveRun(run))
+                .sort((a, b) => b.ordinal - a.ordinal)[0];
+              if (abandoned === undefined) return;
+              yield* interruptRunFollowingRestart({
+                type: "run.interrupt",
+                threadId,
+                commandId: CommandId.make(`command:system:abandoned-run:${abandoned.id}`),
+                runId: abandoned.id,
+                reason: "Server restarted while the run was active.",
+              });
+            }).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("Failed to settle abandoned run after restart", {
+                  threadId,
+                  cause,
+                }),
+              ),
+            ),
+          { concurrency: 8, discard: true },
+        ),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Failed to inspect abandoned runs during recovery", { cause }),
+      ),
+    );
     yield* projectionStore.getRecoveryThreadIds("subagent-results").pipe(
       Effect.tap((threadIds) =>
         Effect.annotateCurrentSpan("recovery.subagentResultThreads", threadIds.length),
