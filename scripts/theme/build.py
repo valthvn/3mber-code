@@ -1,9 +1,9 @@
-"""Bundles art.py + theme.css + role colors from index.css into 3mber-ember.json.
+"""Bundles art.py + theme.css + role colors from index.css into ember-nyx.json.
 
 Mirrors the Nyx theme build (build.py + art.py -> nyx.json). Run:
     python3 scripts/theme/build.py
 Requires numpy and Pillow (requirements.txt next to this file).
-Install the result with: t3 theme set scripts/theme/3mber-ember.json
+Install the result with: t3 theme set scripts/theme/ember-nyx.json
 """
 import json
 import re
@@ -102,12 +102,12 @@ def main() -> None:
     css = css.replace("__ART__", build_art_data_url(SKY))
     theme = {
         "version": 1,
-        "name": "Ember",
+        "name": "Ember-Nyx",
         "appearance": "dark",
         "colors": dark_role_colors(REPO_ROOT / "apps/web/src/index.css"),
         "css": css,
     }
-    out = HERE / "3mber-ember.json"
+    out = HERE / "ember-nyx.json"
     out.write_text(json.dumps(theme, indent=2) + "\n")
     print(f"wrote {out} ({out.stat().st_size} bytes, "
           f"{len(theme['colors'])} color roles, css {len(css)} chars)")

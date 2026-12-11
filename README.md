@@ -85,16 +85,22 @@ opencode-muse run --model opencode-go/muse-ember-1.1-free "Réponds exactement :
 # → MUSE_OK
 ```
 
-## Thème Ember
+## Thème Ember-Nyx
 
-Thème sombre « braises » (dégradés chauds en couches, washes, reflets et glows orange brûlé), inspiré des techniques du thème [Nyx](https://github.com/Deepusleepy/t3-nyx-theme). Le fichier `scripts/theme/3mber-ember.json` s'installe avec le CLI `t3`, comme Nyx — il est appliqué immédiatement dans l'app desktop et le navigateur, sans réinstaller l'AppImage :
+Thème sombre « braises » (dégradés chauds en couches, washes, reflets et glows orange brûlé), inspiré des techniques du thème [Nyx](https://github.com/Deepusleepy/t3-nyx-theme). Depuis ce build, Ember-Nyx est **intégré comme thème par défaut** (ciel de braises généré derrière les panneaux translucides, opacité glass par défaut à 40 %). Pour l'appliquer sur un build antérieur, il s'installe avec le CLI `t3`, comme Nyx — appliqué immédiatement dans l'app desktop et le navigateur, sans réinstaller l'AppImage :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/valthvn/t3code-muse/muse/scripts/theme/3mber-ember.json -o 3mber-ember.json
-t3 theme set 3mber-ember.json
+t3 theme set ember-nyx
 ```
 
-Le dernier thème installé devient actif. Pour revenir au thème par défaut : `t3 theme set t3-chat` ou le sélecteur de thèmes dans Réglages → Apparence. Le ciel de braises est généré par `scripts/theme/art.py` (+ `theme.css`, `build.py`, même pipeline que Nyx) ; régénérer le JSON : `python3 scripts/theme/build.py`. (Depuis le build du thème Ember intégré, l'ambiance est aussi présente dans le thème par défaut ; ce fichier reste utile sur les builds antérieurs.)
+Sur un build antérieur à son intégration, publie plutôt le fichier livré dans ce repo :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/valthvn/t3code-muse/muse/scripts/theme/ember-nyx.json -o ember-nyx.json
+t3 theme set ember-nyx.json
+```
+
+Le dernier thème installé devient actif. Pour revenir au thème par défaut stock : `t3 theme set t3-chat` ou le sélecteur de thèmes dans Réglages → Apparence. Le ciel de braises est généré par `scripts/theme/art.py` (+ `theme.css`, `build.py`, même pipeline que Nyx) ; régénérer le JSON : `python3 scripts/theme/build.py`, puis ré-inliner les couleurs/css dans `packages/shared/src/themePalettes.ts` (`EMBER_NYX_THEME`).
 
 ## Build depuis les sources
 

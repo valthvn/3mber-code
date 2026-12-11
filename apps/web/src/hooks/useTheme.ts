@@ -41,7 +41,8 @@ type DesktopThemeBridge = Pick<DesktopBridge, "setTheme">;
 const STORAGE_KEY = "t3code:theme";
 const MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
-  theme: "system",
+  // 3mber fork: fresh installs start on Ember-Nyx (dark-only built-in).
+  theme: "ember-nyx",
   resolvedTheme: "light",
   systemDark: false,
   followSystem: true,

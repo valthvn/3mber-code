@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "name": "Ember",
+  "name": "Ember-Nyx",
   "appearance": "dark",
   "colors": {
     "canvas": "oklch(0.152 0.013 40)",
