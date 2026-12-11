@@ -94,7 +94,7 @@ curl -fsSL https://raw.githubusercontent.com/valthvn/t3code-muse/muse/scripts/th
 t3 theme set 3mber-ember.json
 ```
 
-Le dernier thème installé devient actif. Pour revenir au thème par défaut : `t3 theme set t3-chat` ou le sélecteur de thèmes dans Réglages → Apparence. (Depuis le build du thème Ember intégré, l'ambiance est aussi présente dans le thème par défaut ; ce fichier reste utile sur les builds antérieurs.)
+Le dernier thème installé devient actif. Pour revenir au thème par défaut : `t3 theme set t3-chat` ou le sélecteur de thèmes dans Réglages → Apparence. Le ciel de braises est généré par `scripts/theme/art.py` (+ `theme.css`, `build.py`, même pipeline que Nyx) ; régénérer le JSON : `python3 scripts/theme/build.py`. (Depuis le build du thème Ember intégré, l'ambiance est aussi présente dans le thème par défaut ; ce fichier reste utile sur les builds antérieurs.)
 
 ## Build depuis les sources
 

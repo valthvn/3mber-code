@@ -1,0 +1,229 @@
+/* 3mber Ember (dark): banked-coal sky, rising heat washes and ember glows.
+   Structure mirrors the Nyx theme (Deepusleepy/t3-nyx-theme): generated art
+   behind translucent panels, LED grid, sheen edges, key glows. The nebula
+   material is translated to coals: charcoal-brown depths, burnt-orange and
+   amber heat, sparks instead of stars. Build: python3 build.py */
+.dark {
+  --ember-art-width: max(1920px, 100vw, 100dvh * 16 / 9);
+  --ember-dot: calc(var(--ember-art-width) / __ART_WIDTH__);
+  --ember-grid: linear-gradient(90deg, #000 1px, transparent 0) 100% 100% / var(--ember-dot) var(--ember-dot), linear-gradient(0deg, #000 1px, transparent 0) 100% 100% / var(--ember-dot) var(--ember-dot);
+  --ember-sheen-edge: inset 0 -14px 22px -16px #d97e338c, inset 0 1px 0 #ffffff0d;
+  --ember-art: url(__ART__);
+  --ember-sky: var(--ember-art) 100% 100% / var(--ember-art-width) no-repeat;
+  --ember-shine: radial-gradient(100% 60% at top, #ffffff1f, transparent 70%);
+}
+
+.dark,
+[data-app-sidebar],
+[data-workspace-area="settings-nav"] {
+  --sidebar-row-hover: #ffb37a14 !important;
+  --sidebar-row-active: #ffb37a1f !important;
+  --sidebar-row-selected: #d97e3329 !important;
+}
+
+[data-slot="sidebar-wrapper"] {
+  background: var(--ember-grid), var(--ember-sky) #070302;
+  image-rendering: pixelated;
+
+  & > * {
+    image-rendering: auto;
+  }
+}
+
+[data-chat-canvas]:has(.messages-timeline-scroll):not([data-side-chat-pane] *) {
+  background: #0a0503bd;
+}
+
+[data-workspace-area="panel"],
+[data-workspace-area="pull-requests"],
+main[data-workspace-area="issues"] {
+  background: #0d0603d1;
+  border-color: #ffffff12;
+}
+
+[data-slot="dialog-popup"][data-app-modal] {
+  background: linear-gradient(#0d0603d1 0 0), var(--ember-grid), var(--ember-sky) #070302;
+  background-attachment: fixed;
+  border-color: #ffffff12;
+  image-rendering: pixelated;
+
+  & > * {
+    image-rendering: auto;
+  }
+}
+
+[data-chat-canvas],
+[data-slot="sidebar-inset"],
+[data-slot="sidebar-inset"] > div,
+[data-chat-canvas] :is([data-workspace-area="conversation"], [data-timeline-loading], .messages-timeline-scroll, [data-chat-composer-form]),
+[data-workspace-area="panel"] :is([class~="bg-background"], [class~="bg-card"]),
+[data-settings-page-scroll],
+[data-workspace-area="pull-requests"] header,
+[data-workspace-area="issues"] :is(header, [class~="bg-background"]) {
+  background: transparent;
+}
+
+[data-slot="sidebar-container"] {
+  border-right-color: #170c06 !important;
+}
+
+[data-slot="sidebar-inner"] {
+  background: color-mix(in srgb, #0d0603 max(22%, var(--glass-opacity) * 1.9 - 90%), transparent);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+}
+
+[data-thread-item] [aria-current="page"] {
+  background: linear-gradient(90deg, #d97e3352, #f59e4c1f 60%, transparent);
+  box-shadow: var(--ember-sheen-edge);
+  border-color: transparent;
+  border-radius: 10px;
+}
+
+[data-chat-header] {
+  background: #0d0603c7 !important;
+}
+
+[data-chat-column]:not(:has(.messages-timeline-scroll)) [data-chat-header] {
+  background: transparent !important;
+}
+
+[data-chat-canvas]:not(:has(.messages-timeline-scroll)) {
+  & [data-chat-composer-stack]::before {
+    content: "3mber";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    margin-bottom: 0.24em;
+    z-index: -1;
+    padding: 0 0.12em 0 0.05em;
+    text-align: center;
+    font: 800 clamp(140px, min(19vw, 29vh), 280px) / 1 var(--font-sans);
+    letter-spacing: -0.07em;
+    white-space: nowrap;
+    color: transparent;
+    background: var(--ember-grid), linear-gradient(170deg, #ffd9a8, #f59e4c);
+    background-attachment: fixed, fixed, scroll;
+    background-clip: text;
+    opacity: 0.5;
+    mix-blend-mode: plus-lighter;
+    pointer-events: none;
+  }
+
+  & [data-chat-composer-stack]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: min(60vw, 760px);
+    height: min(46vh, 420px);
+    translate: -50% -92%;
+    z-index: -2;
+    background: radial-gradient(closest-side, #000000b8, #0006 55%, transparent);
+    pointer-events: none;
+  }
+
+  & [data-slot="composer-host"]::before {
+    background-color: color-mix(in srgb, #1d0f08 max(62%, var(--glass-opacity)), #0000);
+  }
+}
+
+[data-user-message-bubble] {
+  background: linear-gradient(90deg, #d97e333d, #f59e4c1a 60%, #f59e4c0a), #170b06cc;
+  box-shadow: var(--ember-sheen-edge);
+  border-radius: 14px;
+}
+
+[data-slot="composer-shell"]::before {
+  background-image: linear-gradient(100deg, #d97e331a, #f59e4c08 55%, transparent 80%);
+}
+
+[data-chat-canvas]:has(.messages-timeline-scroll) [data-slot="composer-shell"]::before,
+[data-chat-canvas] [data-slot="composer-host"]::before {
+  background-image: linear-gradient(90deg, #d97e3330, #f59e4c12 60%, #f59e4c05);
+  box-shadow: inset 0 -18px 28px -20px #d97e3366, inset 0 1px 0 #ffffff0d;
+}
+
+[data-slot="composer-context-strip"] {
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  border: 0;
+}
+
+[data-chat-canvas]:has([data-slot="composer-context-strip"]) [data-assistant-citation-viewport] {
+  mask-image: linear-gradient(#000 calc(100% - 5rem), #0000 calc(100% - 3.5rem));
+}
+
+:is([class~="bg-warning-surface"], [class~="bg-error-surface"]) {
+  border-color: #ffb37a17;
+}
+
+[data-thread-details-card] {
+  background-image: linear-gradient(135deg, #d97e3324, #f59e4c0a 55%, transparent 85%);
+  border-color: #ffb37a17;
+  box-shadow: 0 18px 40px -26px #d97e3373;
+}
+
+[data-workspace-area="settings-nav"] {
+  background: #00000047;
+  border-color: #ffffff0f;
+
+  & [data-slot="sidebar-menu-button"][data-active="true"] {
+    background: linear-gradient(90deg, #d97e3347, #f59e4c1a 60%, #f59e4c08);
+    box-shadow: var(--ember-sheen-edge);
+  }
+}
+
+[data-slot="switch"][data-checked] {
+  background: linear-gradient(90deg, #d97e338c, #f59e4c33), #170b06;
+  box-shadow: inset 0 -8px 14px -10px #ffb37acc, inset 0 1px 0 #ffffff14;
+  border-color: transparent;
+}
+
+[data-slot="toggle"][aria-pressed="true"] {
+  background: linear-gradient(90deg, #d97e334c, #f59e4c1a), #170b06;
+  color: #ffe9d2;
+  box-shadow: inset 0 -8px 14px -10px #d97e3399, inset 0 1px 0 #ffffff14;
+}
+
+[data-chat-composer-form] button[class~="bg-message-action"]:not(:disabled),
+[data-chat-composer-form] button[class~="bg-destructive/90"] {
+  background: var(--ember-shine), linear-gradient(150deg, var(--ember-key)), #170b06;
+  box-shadow: inset 0 1px 0 #ffffff26, inset 0 -8px 14px -10px var(--ember-key-glow), 0 0 0 1px var(--ember-key-rim), 0 4px 14px -6px var(--ember-key-glow);
+  color: #fff3e2;
+  --ember-key: #d97e3380, #f59e4c26 60%, #8a471826;
+  --ember-key-glow: #ffb37acc;
+  --ember-key-rim: #ffb37a33;
+}
+
+[data-chat-composer-form] button[class~="bg-destructive/90"] {
+  --ember-key: #e0564b80, #e0564b26 60%, #a8322626;
+  --ember-key-glow: #ff7a6bcc;
+  --ember-key-rim: #ff9e9233;
+}
+
+[data-slot="switch-thumb"] {
+  background: #ffe9d2;
+}
+
+[data-slot="popover-popup"]:not(:has([data-thread-details-card])),
+[data-slot="menu-popup"] {
+  background: linear-gradient(160deg, #d97e331f, #0000 45%), color-mix(in srgb, #170b06 var(--glass-opacity), #0000);
+  border-color: #ffb37a1f;
+  box-shadow: inset 0 1px 0 #ffffff0f, 0 24px 60px -20px #000000e6;
+}
+
+[data-app-modal] {
+  & [style*="d) 30%"] {
+    background: #5a2c10 !important;
+  }
+
+  & [style*="d) 60%"] {
+    background: #b25f22 !important;
+  }
+
+  & [style*="d) 72%"] {
+    background: #ffc46b !important;
+  }
+}
