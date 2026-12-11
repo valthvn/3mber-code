@@ -1,133 +1,121 @@
-<p align="center">
-  <img src="./assets/prod/t3-black-web-icon-192x192.png" width="96" height="96" alt="Logo 3mber Code" />
-</p>
+# 3mber Code
 
-<h1 align="center">3mber Code</h1>
+**A desktop coding-agent workspace for Linux — built on T3 Code, OpenCode-only, with a Tor bridge that makes `muse-*` models work in Europe.**
 
-<p align="center">L'interface desktop Linux pour les agents de code — OpenCode uniquement,<br/>modèles Meta Muse via un relais Tor local.</p>
+[![Build Linux](https://github.com/valthvn/3mber-code/actions/workflows/build-desktop-3mber.yml/badge.svg)](https://github.com/valthvn/3mber-code/actions/workflows/build-desktop-3mber.yml)
 
-<p align="center">
-  <a href="https://github.com/valthvn/t3code-muse/actions/workflows/build-desktop-3mber.yml"><img src="https://github.com/valthvn/t3code-muse/actions/workflows/build-desktop-3mber.yml/badge.svg" alt="Build Linux" /></a>
-</p>
+![3mber Code — new thread](docs/screenshots/hero.png)
 
-> **Fork personnel et non officiel** de [T3 Code](https://github.com/pingdotgg/t3code), réduit au desktop Linux. Le code source est sous licence MIT ; les marques et logos T3 Code restent la propriété de leurs auteurs. Voir [FORK_NOTICE.md](./FORK_NOTICE.md).
+3mber Code is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code). It keeps exactly one provider — [OpenCode](https://opencode.ai) — and ships with the **Muse bridge**: a local Tor + relay setup that routes model calls through a US exit node, so Meta `muse-*` models work from regions where the provider otherwise answers `RegionError: This model is not available in your country`.
 
-## C'est quoi ?
+Everything else that makes T3 Code good is untouched: threads, worktrees, checkpoints, terminals, review UI, and the multi-thread sidebar with one coherent status per session.
 
-3mber Code reprend l'interface de T3 Code (threads, git/worktrees, aperçus, terminaux) avec un seul provider : **OpenCode** (`opencode` Zen API et `opencode-go`).
+## Features
 
-Le problème résolu : les modèles Meta `muse-*` (dont `muse-ember-1.1-free`) renvoient une `RegionError` depuis l'Europe. Le bridge intégré route donc le trafic modèles via **Tor (sortie US vérifiée)** et deux relais locaux, sans compte ni root :
+- **OpenCode only** — one provider, no account juggling. The model picker keeps OpenCode Go and OpenCode Zen API visually distinct with `GO` / `API` badges.
+- **Muse bridge (optional)** — Tor (US exit) + local relays on `127.0.0.1:8788` (Zen) and `127.0.0.1:8789` (Go), supervised so a dead relay respawns instead of failing with `ECONNREFUSED` until you restart. Without the bridge, OpenCode works normally; only `muse-*` models are region-bound.
+- **First-run setup in the existing onboarding page** — install OpenCode, then optionally the Muse bridge. The same install is available later in Settings → About. No bridge → classic OpenCode; bridge installed → model calls go through Tor.
+- **Ember-Nyx theme by default** — a dark coal-sky theme (generated ember artwork behind translucent glass panels, glass opacity 40% by default). See [Credits](#credits).
+- **Lifecycle tied to the app** — launching from the menu starts Tor + relays; closing the app stops what it started. No permanent background services.
+- **Long agent runs stay truthful** — one status per thread (Running with elapsed time, Idle, Interrupted with a Resume action, Failed, Completed). Runs abandoned by a server restart are settled as *Interrupted* on next launch instead of spinning forever.
 
-```
-3mber Code ──► opencode serve (wrapper)
-                    │
-                    ▼ relais 127.0.0.1:8788 (/zen/v1) · 8789 (/zen/go/v1)
-                    ▼ SOCKS Tor 127.0.0.1:9050, nœud de sortie {us}
-              opencode.ai
-```
+![3mber Code — empty workspace](docs/screenshots/main.png)
 
-Au lancement depuis le raccourci menu, le **lanceur démarre Tor + les relais** et les **arrête quand tu fermes l'app** : rien ne tourne en permanence.
+## Prerequisites
 
-## Prérequis
+- **Linux x86_64** (this fork builds no Windows/macOS/mobile apps)
+- Internet on first launch (Tor bootstrap, ~10–30 s)
+- Node.js ≥ 18 in `PATH` (the local relays are plain Node — the bridge installer checks this)
+- The OpenCode CLI + account are handled at first run (see below)
 
-- **Linux x86_64** (aucun build Windows/macOS/mobile dans ce fork)
-- **OpenCode CLI** installé et authentifié sur la machine :
-  `curl -fsSL https://opencode.ai/install | bash` puis `opencode auth login`
-- **Node.js ≥ 18** dans le `PATH` (utilisé par les relais locaux)
-- Une connexion Internet au premier lancement (bootstrap Tor, ~10–30 s)
+## Install
 
-## Installation sur une autre machine
+### 1. Download the AppImage
 
-### 1. Récupérer l'AppImage
-
-Télécharge `3mber-Code-x86_64.AppImage` depuis la [release continue](https://github.com/valthvn/t3code-muse/releases/tag/continuous) (build roulant de la branche `muse`, renouvelé à chaque push). Dépose le fichier dans `~/Applications/` :
+Grab `3mber-Code-x86_64.AppImage` from the [continuous release](https://github.com/valthvn/3mber-code/releases/tag/continuous) (rolling build of `muse`, refreshed on every push):
 
 ```bash
 mkdir -p ~/Applications
-mv ~/Téléchargements/3mber-Code-*-x86_64.AppImage ~/Applications/3mber-Code-x86_64.AppImage
+mv ~/Downloads/3mber-Code-*-x86_64.AppImage ~/Applications/3mber-Code-x86_64.AppImage
 chmod +x ~/Applications/3mber-Code-x86_64.AppImage
 ```
 
-### 2. Premier lancement : installeurs intégrés
+### 2. First launch: guided setup
 
-Au premier lancement sur une machine neuve, l'app affiche un écran de configuration **avant** l'écran principal :
+Open **3mber Code** from the application menu. The onboarding page offers only OpenCode:
 
-1. **Installer OpenCode** (si absent) : lance l'installateur officiel (`curl -fsSL https://opencode.ai/install | bash`). Pense ensuite à t'authentifier : `opencode auth login`.
-2. **Installer le bridge Muse** (Tor + relais) : exécute le script d'installation livré avec l'app.
+1. **Set up OpenCode** — installs the CLI (official installer) if missing; then run `opencode auth login` in a terminal once.
+2. **Muse bridge (optional)** — one click installs Tor + relays + wrappers on this machine.
 
-« Passer pour l'instant » reste possible ; l'écran ne réapparaît plus ensuite. Sans bridge, l'app fonctionne normalement mais les modèles `muse-*` renvoient `RegionError` depuis l'Europe.
+Skipping the bridge is fine: the app uses classic OpenCode, and you can install the bridge later from **Settings → About → Muse bridge**.
 
-Le backend est **dans** l'AppImage, mais le bypass (Tor + relais + wrappers) est un setup machine : il est fourni dans ce repo et peut aussi s'installer en ligne de commande (bloc ci-dessous, équivalent aux boutons, si tu préfères le terminal).
+Manual equivalent (same result):
 
 ```bash
-git clone https://github.com/valthvn/t3code-muse.git
-cd t3code-muse
-bash scripts/muse-bridge/install.sh
-# chemin d'AppImage non standard :
-# bash scripts/muse-bridge/install.sh /chemin/vers/3mber-Code.AppImage
+git clone https://github.com/valthvn/3mber-code.git
+cd 3mber-code
+bash scripts/muse-bridge/install.sh   # add the AppImage path if non-standard
 ```
 
-Le script installe dans `~/.local/share/opencode-tor/` (Tor — bundle officiel téléchargé si aucun Tor système n'est présent —, relais, config) et `~/.local/bin/` (`opencode-muse`, `opencode-muse-t3`, `3mber-code-launch`), plus le raccourci de menu **« 3mber Code »** avec son icône. Il ne nécessite pas root.
+The installer puts its state in `~/.local/share/opencode-tor/` (Tor, relays, config, logs), wrappers and the launcher in `~/.local/bin/`, and a **3mber Code** menu entry. No root needed. Uninstall: `bash scripts/muse-bridge/install.sh --uninstall` (`--purge` removes the data dir too).
 
-> Sans cette étape, l'app démarre normalement et les modèles hors `muse-*` fonctionnent (fallback automatique sur le CLI OpenCode système), mais les `muse-*` renverront `RegionError` depuis l'Europe.
+### 3. Launch
 
-### 3. Lancer
+Use the menu entry (the launcher starts/stops Tor + relays with the app — don't run the AppImage directly). Pick a model in the composer:
 
-Ouvre **« 3mber Code »** depuis le menu des applications (jamais l'AppImage directement : le raccourci passe par le lanceur qui gère Tor). Choisis un modèle dans le composer — le badge **GO** = OpenCode Go, **API** = OpenCode Zen API :
+- `opencode-go/muse-ember-1.1-free` — badge **GO**
+- `opencode/muse-ember-1.1-free` — badge **API**
 
-- `opencode-go/muse-ember-1.1-free`
-- `opencode/muse-ember-1.1-free`
-
-Vérification rapide en terminal :
+Quick check in a terminal:
 
 ```bash
-opencode-muse run --model opencode-go/muse-ember-1.1-free "Réponds exactement : MUSE_OK"
+opencode-muse run --model opencode-go/muse-ember-1.1-free "Reply exactly: MUSE_OK"
 # → MUSE_OK
 ```
 
-## Thème Ember-Nyx
+## Theme
 
-Thème sombre « braises » (dégradés chauds en couches, washes, reflets et glows orange brûlé), inspiré des techniques du thème [Nyx](https://github.com/Deepusleepy/t3-nyx-theme). Depuis ce build, Ember-Nyx est **intégré comme thème par défaut** (ciel de braises généré derrière les panneaux translucides, opacité glass par défaut à 40 %). Pour l'appliquer sur un build antérieur, il s'installe avec le CLI `t3`, comme Nyx — appliqué immédiatement dans l'app desktop et le navigateur, sans réinstaller l'AppImage :
+**Ember-Nyx** is the default theme: a coal-sky background (banked coals, a rising heat ribbon, drifting sparks) generated as artwork and shown through translucent glass panels, with warm washes and glows on rows, cards, composer and controls. On older builds, install it with the `t3` CLI (applies immediately, desktop + browser):
 
 ```bash
 t3 theme set ember-nyx
 ```
 
-Sur un build antérieur à son intégration, publie plutôt le fichier livré dans ce repo :
+Back to stock: `t3 theme set t3-chat`, or pick another theme in Settings → Appearance.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/valthvn/t3code-muse/muse/scripts/theme/ember-nyx.json -o ember-nyx.json
-t3 theme set ember-nyx.json
-```
+## Troubleshooting
 
-Le dernier thème installé devient actif. Pour revenir au thème par défaut stock : `t3 theme set t3-chat` ou le sélecteur de thèmes dans Réglages → Apparence. Le ciel de braises est généré par `scripts/theme/art.py` (+ `theme.css`, `build.py`, même pipeline que Nyx) ; régénérer le JSON : `python3 scripts/theme/build.py`, puis ré-inliner les couleurs/css dans `packages/shared/src/themePalettes.ts` (`EMBER_NYX_THEME`).
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| `RegionError` on `muse-*` | Bridge missing or Tor off | Install the bridge (onboarding button, Settings → About, or `scripts/muse-bridge/install.sh`), launch via the menu entry |
+| `ECONNREFUSED` mid-session | Relay died | Should self-heal now (supervisor respawns it). Check `~/.local/share/opencode-tor/logs/relay-supervisor.log` |
+| Model “Unavailable” | Provider not ready (Tor bootstrap) | Wait ~30 s on first launch, then reopen the picker |
+| OpenCode provider unavailable | CLI missing / not authenticated | `opencode auth login` |
+| Relay not answering (`127.0.0.1:8788`) | Node missing from `PATH` or port busy | `node -v` ≥ 18; logs in `~/.local/share/opencode-tor/logs/` |
+| Very slow first message | Tor circuit creation | Normal cold start; check `logs/tor.log` for `Bootstrapped 100%` |
+| Gradle/Loom build corrupts between worktrees | Shared `GRADLE_USER_HOME` (default `~/.gradle`) | Give each worktree its own cache: `export GRADLE_USER_HOME="$PWD/.gradle-cache"`. The app warns about this in the worktree setup card |
 
-## Build depuis les sources
+Useful logs: `~/.local/share/opencode-tor/logs/` (Tor, relays, supervisor) and `~/.3mber/userdata/logs/` (the app).
 
-Aucune compilation locale n'est nécessaire : pousse sur la branche `muse` (ou lance `workflow_dispatch`), GitHub Actions build l'AppImage sur `ubuntu-24.04` (plafond glibc 2.39 du packaging), la publie en artefact (30 jours) et la pousse sur la release continue. Détails dans [MUSE_T3_INTEGRATION.md](./MUSE_T3_INTEGRATION.md).
+## Build from source
 
-## Dépannage
-
-| Symptôme | Cause probable | Fix |
-| --- | --- | --- |
-| `RegionError` sur `muse-*` | Bridge absent ou Tor éteint | `bash scripts/muse-bridge/install.sh`, puis relance l'app depuis le menu |
-| Modèle « Unavailable » | Provider pas encore prêt (bootstrap Tor) | Attends ~30 s au premier lancement, puis rouvre le sélecteur |
-| Provider OpenCode indisponible | CLI `opencode` absent/non authentifié | Installe-le (voir Prérequis) et `opencode auth login` |
-| Relais qui ne répondent pas (`127.0.0.1:8788`) | Node absent du `PATH` ou port occupé | Vérifie `node -v` ≥ 18 ; logs dans `~/.local/share/opencode-tor/logs/` |
-| Premier message très lent | Circuit Tor en cours de création | Normal au cold start ; vérifier `logs/tor.log` (« Bootstrapped 100% ») |
-| Build Gradle/Loom qui casse entre deux worktrees | `GRADLE_USER_HOME` partagé (défaut `~/.gradle`) | Donne à chaque worktree son propre cache : `export GRADLE_USER_HOME="$PWD/.gradle-cache"` avant les builds ; l'app affiche un avertissement « Shared Gradle cache » dans la carte de préparation |
-
-Logs utiles : `~/.local/share/opencode-tor/logs/` (tor, relais, appels provider), `~/.3mber/userdata/logs/` (app — séparée de l'officiel `~/.t3`).
+No local build needed: push to `muse` (or run the workflow manually) and GitHub Actions builds the Linux AppImage on `ubuntu-24.04`, publishes it as a workflow artifact, and updates the [continuous release](https://github.com/valthvn/3mber-code/releases/tag/continuous). The bridge pieces live in `scripts/muse-bridge/`, the theme generator in `scripts/theme/`.
 
 ## Limitations
 
-- Linux x86_64 uniquement, build **non signé** (AppImage de la release continue, pas un installeur)
-- Provider unique : OpenCode (les autres providers amont sont retirés des réglages)
-- Le bridge s'installe par machine (boutons au premier lancement ou script ci-dessus) ; le CLI OpenCode et son compte restent à provisionner. Désinstallation : `bash scripts/muse-bridge/install.sh --uninstall` (`--purge` pour tout effacer)
-- Le bridge contourne une restriction géographique du fournisseur de modèles (sortie Tor US) ; vérifie que ton usage est compatible avec ses conditions
-- Les caches Gradle/Loom restent partagés par défaut entre worktrees : l'app le signale, l'isolation se fait via `GRADLE_USER_HOME`
-- Fork personnel, sans support ni garantie ; l'updater automatique et la télémétrie T3 sont retirés
+- Linux x86_64 only; **unsigned** AppImage (a CI artifact, not an installer), no auto-updater.
+- One provider (OpenCode). Other upstream providers are removed from this fork's runtime and settings.
+- The bridge is per-machine setup (script or first-run button); your OpenCode CLI login stays yours to make.
+- The bridge deliberately circumvents a provider's geographic restriction by exiting via the US. Make sure your use complies with the provider's terms.
+- Gradle/Loom caches stay shared across worktrees by default — the app warns, isolation is via `GRADLE_USER_HOME`.
+- Personal fork, no support and no warranty.
 
-## Licence
+## Credits
 
-Code sous licence MIT (voir [LICENSE](./LICENSE)). « T3 Code » et son logo sont des marques de leurs auteurs ; 3mber Code n'est affilié à aucun d'eux. Détails : [FORK_NOTICE.md](./FORK_NOTICE.md).
+- Built on [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools (MIT).
+- **Ember-Nyx** theme: inspired by the [Nyx theme](https://github.com/Deepusleepy/t3-nyx-theme) by Deepusleepy (MIT) — same techniques (generated sky artwork, LED grid, translucent glass, washes and glows), repainted as banked coals. Thank you!
+- [Tor Project](https://www.torproject.org) and [OpenCode](https://opencode.ai).
+
+## License
+
+MIT — see [LICENSE](./LICENSE). “T3 Code” and its logo are trademarks of their respective owners; 3mber Code is not affiliated with T3 Tools. See [FORK_NOTICE.md](./FORK_NOTICE.md).
