@@ -284,7 +284,7 @@ export function PersonalConnectSettings({
                 disabled={!canConfigure}
                 value={publicUrl}
                 onChange={(event) => setPublicUrl(event.target.value)}
-                placeholder="https://connect.example.com"
+                placeholder="https://connect.tribuneo.xyz"
               />
             </label>
 
@@ -294,7 +294,7 @@ export function PersonalConnectSettings({
                 disabled={!canConfigure}
                 value={hostedAppUrl}
                 onChange={(event) => setHostedAppUrl(event.target.value)}
-                placeholder="https://3mber-connect.vercel.app"
+                placeholder="https://app.tribuneo.xyz"
               />
             </label>
 

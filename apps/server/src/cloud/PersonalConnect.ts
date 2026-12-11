@@ -346,15 +346,14 @@ const make = Effect.gen(function* () {
     const publicUrl = input.publicUrl === null ? null : normalizePersonalPublicUrl(input.publicUrl);
     if (input.publicUrl !== null && publicUrl === null) {
       return yield* new PersonalConnectInvalidError({
-        message: "Public URL must be an HTTPS origin (for example https://connect.example.com).",
+        message: "Public URL must be an HTTPS origin (for example https://connect.tribuneo.xyz).",
       });
     }
     const hostedAppUrl =
       input.hostedAppUrl === null ? null : normalizePersonalHostedUrl(input.hostedAppUrl);
     if (input.hostedAppUrl !== null && hostedAppUrl === null) {
       return yield* new PersonalConnectInvalidError({
-        message:
-          "Hosted site URL must be an HTTPS origin (for example https://3mber-connect.vercel.app).",
+        message: "Hosted site URL must be an HTTPS origin (for example https://app.tribuneo.xyz).",
       });
     }
 

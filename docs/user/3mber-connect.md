@@ -10,19 +10,19 @@ Reach this machine's 3mber Code from any browser: a hosted site on Vercel plus y
 
 ## Prerequisites
 
-- A [Vercel](https://vercel.com) project for this repository with **Root Directory** `apps/web` and environment variable `VITE_HOSTED_APP_CHANNEL=latest`. The production URL is detected automatically at build time. Naming the project `3mber-connect` gives `https://3mber-connect.vercel.app`.
-- A domain whose DNS is on Cloudflare. A tunnel's public hostname must be a Cloudflare zone hostname (for example `connect.example.com`).
-- A tunnel token: in Cloudflare Zero Trust → **Networks → Tunnels**, create a remotely managed tunnel, add a **Public Hostname** (`connect.example.com`) routed to `http://localhost:3773`, and copy the tunnel token.
+- A [Vercel](https://vercel.com) project for this repository with **Root Directory** `apps/web` and environment variable `VITE_HOSTED_APP_CHANNEL=latest`, plus the custom domain `app.tribuneo.xyz` (project Settings → Domains). Add the DNS record Vercel shows (`CNAME app` → `cname.vercel-dns.com`) in Cloudflare with the proxy turned **off** (DNS only). The production URL is detected automatically at build time.
+- The domain `tribuneo.xyz`, whose DNS is already on Cloudflare. A tunnel's public hostname must be a Cloudflare zone hostname; this setup uses `connect.tribuneo.xyz`.
+- A tunnel token: in Cloudflare Zero Trust → **Networks → Tunnels**, create a remotely managed tunnel, add a **Public Hostname** (`connect.tribuneo.xyz`) routed to `http://localhost:3773`, and copy the tunnel token.
 
 ## Set it up
 
 1. Deploy the web app to Vercel as above.
 2. Create the Cloudflare tunnel and public hostname. If the local backend is not on port 3773, use the local target shown in the settings card.
 3. In 3mber Code, open **Settings → Connections** and find **3mber Connect**:
-   - Paste the tunnel token, the public URL (`https://connect.example.com`), and the hosted site URL (`https://3mber-connect.vercel.app`).
+   - Paste the tunnel token, the public URL (`https://connect.tribuneo.xyz`), and the hosted site URL (`https://app.tribuneo.xyz`).
    - Turn the tunnel on and choose **Save**. `cloudflared` downloads automatically on first start; the tunnel runs only while 3mber Code runs.
    - Choose **Test connection**, then **Copy connection link** and open it in a browser on the device you want to pair.
-4. Optional: set the repository variable `VITE_HOSTED_APP_URL` to the hosted site URL so desktop builds generate 3mber Connect pairing links by default. The settings card field overrides it for this feature.
+4. Set the repository variable `VITE_HOSTED_APP_URL` to `https://app.tribuneo.xyz` so desktop builds generate 3mber Connect pairing links by default (already configured for this fork). The settings card field overrides it for this feature.
 
 ## Security notes
 
