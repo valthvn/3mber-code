@@ -19,6 +19,10 @@ export const PUBLISH_AGENT_ACTIVITY_SECRET = "cloud-publish-agent-activity";
 export const HOLD_WEBHOOKS_WHILE_OFFLINE_SECRET = "cloud-hold-webhooks-while-offline";
 export const CLOUD_LINK_REVOKED = "cloud-link-revoked";
 export const CLOUD_HOST_REQUEST_SECRET = "cloud-host-request";
+export const PERSONAL_CONNECT_TUNNEL_TOKEN_SECRET = "personal-connect-tunnel-token";
+export const PERSONAL_CONNECT_ENABLED_SECRET = "personal-connect-enabled";
+export const PERSONAL_CONNECT_PUBLIC_URL_SECRET = "personal-connect-public-url";
+export const PERSONAL_CONNECT_HOSTED_URL_SECRET = "personal-connect-hosted-url";
 
 export const encodeEndpointRuntimeConfigJson = Schema.encodeEffect(
   Schema.fromJsonString(RelayManagedEndpointRuntimeConfig),
@@ -99,3 +103,28 @@ export const readRelayConnection = Effect.all([
 export const readHoldWebhooksWhileOffline = readSecretString(
   HOLD_WEBHOOKS_WHILE_OFFLINE_SECRET,
 ).pipe(Effect.map((value) => value === "true"));
+
+export interface PersonalConnectStoredConfig {
+  readonly enabled: boolean;
+  readonly tunnelToken: string | null;
+  readonly publicUrl: string | null;
+  readonly hostedAppUrl: string | null;
+}
+
+export const readPersonalConnectConfig: Effect.Effect<
+  PersonalConnectStoredConfig,
+  never,
+  ServerSecretStore.ServerSecretStore
+> = Effect.all([
+  readSecretString(PERSONAL_CONNECT_ENABLED_SECRET),
+  readSecretString(PERSONAL_CONNECT_TUNNEL_TOKEN_SECRET),
+  readSecretString(PERSONAL_CONNECT_PUBLIC_URL_SECRET),
+  readSecretString(PERSONAL_CONNECT_HOSTED_URL_SECRET),
+]).pipe(
+  Effect.map(([enabled, tunnelToken, publicUrl, hostedAppUrl]) => ({
+    enabled: enabled === "true",
+    tunnelToken,
+    publicUrl,
+    hostedAppUrl,
+  })),
+);

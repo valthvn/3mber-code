@@ -20,6 +20,7 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as CloudLink from "./CloudLink.ts";
 import * as ConnectReachability from "./ConnectReachability.ts";
+import * as PersonalConnect from "./PersonalConnect.ts";
 import type { RelayRequestError } from "./relayResponse.ts";
 import { traceRelayRequest } from "./traceRelayRequest.ts";
 
@@ -72,6 +73,9 @@ const connectErrorCases = {
     Effect.fail(new EnvironmentHttpForbiddenError({ message: error.message })),
   CloudLinkInternalError: (error: CloudLink.CloudLinkInternalError) =>
     internalServerError(error, error.cause),
+  PersonalConnectInvalidError: badRequest,
+  PersonalConnectInternalError: (error: PersonalConnect.PersonalConnectInternalError) =>
+    internalServerError(error, error.cause ?? error),
   RelayRequestError: relayFailure,
 } as const;
 
@@ -79,6 +83,8 @@ type ConnectFailure =
   | Exclude<CloudLink.CloudLinkError, CloudLink.CloudLinkEndpointUnavailableError>
   | EnvironmentAuth.ServerAuthInternalError
   | ManagedLimits.ManagedPolicyRefusedError
+  | PersonalConnect.PersonalConnectInvalidError
+  | PersonalConnect.PersonalConnectInternalError
   | RelayRequestError;
 
 const toHttpError = <A, R>(effect: Effect.Effect<A, ConnectFailure, R>) =>
@@ -114,6 +120,7 @@ export const layer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const cloudLink = yield* CloudLink.CloudLink;
     const reachability = yield* ConnectReachability.ConnectReachability;
+    const personalConnect = yield* PersonalConnect.PersonalConnect;
     return handlers
       .handle("linkProof", ({ payload }) =>
         Effect.gen(function* () {
@@ -158,6 +165,19 @@ export const layer = HttpApiBuilder.group(
           Effect.andThen(
             toHttpError(cloudLink.updateLiveActivityPreference(payload.liveActivitiesEnabled)),
           ),
+        ),
+      )
+      .handle("personalState", () =>
+        requireEnvironmentScope(AuthRelayReadScope).pipe(Effect.andThen(personalConnect.state)),
+      )
+      .handle("configurePersonal", ({ payload }) =>
+        requireEnvironmentScope(AuthRelayConfigureScope).pipe(
+          Effect.andThen(toHttpError(personalConnect.configure(payload))),
+        ),
+      )
+      .handle("checkPersonalReachability", () =>
+        requireEnvironmentScope(AuthRelayReadScope).pipe(
+          Effect.andThen(personalConnect.checkReachability),
         ),
       )
       .handle("health", ({ payload }) =>

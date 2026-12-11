@@ -209,6 +209,7 @@ import * as CloudHttp from "./cloud/http.ts";
 import * as GuestHttp from "./guest/http.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
+import * as PersonalConnect from "./cloud/PersonalConnect.ts";
 import * as HostEnrollment from "./cloud/HostEnrollment.ts";
 import * as ConnectReachability from "./cloud/ConnectReachability.ts";
 import { pendingServiceUpdateExists } from "./cloud/updateHandoff.ts";
@@ -340,9 +341,9 @@ const layerBackground = BackgroundPolicy.layer.pipe(
 
 const layerUsage = UsageService.layer.pipe(
   Layer.provide(
-    Layer.mergeAll(
-      CodexUsageHistory.layer,
-    ).pipe(Layer.provide(ProviderHostLive.layer.pipe(Layer.provide(ServerSecretStore.layer)))),
+    Layer.mergeAll(CodexUsageHistory.layer).pipe(
+      Layer.provide(ProviderHostLive.layer.pipe(Layer.provide(ServerSecretStore.layer))),
+    ),
   ),
   Layer.provide(layerServerSettings),
 );
@@ -803,9 +804,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   // Provider hydration builds the Claude runner, which reports agents to the same scanner the
   // terminal and preview layers share.
   Layer.provideMerge(layerPortScanner),
-  Layer.provideMerge(
-    VendorCliInstallation.layer,
-  ),
+  Layer.provideMerge(VendorCliInstallation.layer),
 );
 
 const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
@@ -1318,6 +1317,21 @@ const layerMakeServer = Layer.unwrap(
       withRootRequestSpans,
       Layer.tap(() => Deferred.succeed(routesReady, undefined).pipe(Effect.orDie)),
     );
+    const layerPersonalConnectRestore = Layer.effectDiscard(
+      Effect.gen(function* () {
+        if (!ManagedLimits.allowsConnect(yield* ManagedPolicy.ManagedPolicy)) return;
+        const personalConnect = yield* PersonalConnect.PersonalConnect;
+        yield* Effect.forkScoped(
+          personalConnect.restore.pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Failed to restore the 3mber Connect tunnel", {
+                errors: Cause.prettyErrors(cause).map((error) => error.message),
+              }),
+            ),
+          ),
+        );
+      }),
+    );
     const layerServerApplication = Layer.mergeAll(
       layerRoutes,
       layerHttpListening,
@@ -1325,11 +1339,18 @@ const layerMakeServer = Layer.unwrap(
       layerRuntimeState.pipe(Layer.provide(layerLauncher)),
       layerTailscaleServe,
       layerCloudDesiredLinkReconcile,
+      layerPersonalConnectRestore,
       HeapSnapshot.layer,
     );
 
     return layerServerApplication.pipe(
       Layer.provide(CloudLink.layer.pipe(Layer.provideMerge(ConnectReachability.layer))),
+      Layer.provideMerge(
+        PersonalConnect.layer.pipe(
+          Layer.provide(ServerSecretStore.layer),
+          Layer.provide(layerServerEnvironment),
+        ),
+      ),
       Layer.provideMerge(layerRuntimeServices),
       // One gateway for the sessions that route through it and the /mcp/up route that serves them.
       Layer.provideMerge(

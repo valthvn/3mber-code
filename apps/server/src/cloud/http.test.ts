@@ -39,6 +39,7 @@ import * as CloudLink from "./CloudLink.ts";
 import * as ConnectHttp from "./http.ts";
 import * as ConnectReachability from "./ConnectReachability.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
+import * as PersonalConnect from "./PersonalConnect.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
@@ -86,6 +87,7 @@ const layerLinkProofRoutes = HttpApiBuilder.layer(LinkProofTestApi).pipe(
   Layer.provide(
     Layer.mock(ConnectReachability.ConnectReachability)({ latest: () => Effect.succeedNone }),
   ),
+  Layer.provide(Layer.mock(PersonalConnect.PersonalConnect)({})),
   Layer.provide(EnvironmentAuth.layer),
   Layer.provide([
     ManagedPolicy.layerTest(),

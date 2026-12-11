@@ -602,6 +602,37 @@ export const EnvironmentCloudPreferencesRequest = Schema.Struct({
 });
 export type EnvironmentCloudPreferencesRequest = typeof EnvironmentCloudPreferencesRequest.Type;
 
+/** Personal 3mber Connect: the user's own Cloudflare tunnel token, no relay account. */
+export const EnvironmentPersonalConnectStateResult = Schema.Struct({
+  enabled: Schema.Boolean,
+  hasTunnelToken: Schema.Boolean,
+  /** User-configured public origin; null when unset (a discovered hostname may still be reported). */
+  publicUrl: Schema.NullOr(Schema.String),
+  /** User-configured hosted site origin; null means the client uses its bundled default. */
+  hostedAppUrl: Schema.NullOr(Schema.String),
+  /** Public hostname cloudflared reports from its remote config, once connected. */
+  tunnelHostname: Schema.optional(Schema.String),
+  readyConnections: Schema.NullOr(Schema.Int),
+  protocol: Schema.NullOr(Schema.String),
+  status: Schema.Literals(["disabled", "running", "failed", "unsupported"]),
+  statusReason: Schema.optional(Schema.String),
+  /** The latest check the server ran on its own, absent until one finishes. */
+  reachability: Schema.optional(EnvironmentConnectReachability),
+});
+export type EnvironmentPersonalConnectStateResult =
+  typeof EnvironmentPersonalConnectStateResult.Type;
+
+export const EnvironmentPersonalConnectConfigureRequest = Schema.Struct({
+  enabled: Schema.Boolean,
+  /** Blank or absent keeps the stored token; clearTunnelToken removes it instead. */
+  tunnelToken: Schema.optional(Schema.String),
+  clearTunnelToken: Schema.optional(Schema.Boolean),
+  publicUrl: Schema.NullOr(Schema.String),
+  hostedAppUrl: Schema.NullOr(Schema.String),
+});
+export type EnvironmentPersonalConnectConfigureRequest =
+  typeof EnvironmentPersonalConnectConfigureRequest.Type;
+
 export const AuthPairingLinkRevokeResult = Schema.Struct({
   revoked: Schema.Boolean,
 });
@@ -1204,6 +1235,28 @@ class EnvironmentConnectHttpApi extends HttpApiGroup.make("connect")
       headers: OptionalBearerHeaders,
       payload: Schema.Struct({ liveActivitiesEnabled: Schema.Boolean }),
       success: Schema.Struct({ ok: Schema.Boolean }),
+      error: EnvironmentHttpCloudErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.get("personalState", "/api/connect/personal-state", {
+      headers: OptionalBearerHeaders,
+      success: EnvironmentPersonalConnectStateResult,
+      error: EnvironmentHttpCloudErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("configurePersonal", "/api/connect/personal-configure", {
+      headers: OptionalBearerHeaders,
+      payload: EnvironmentPersonalConnectConfigureRequest,
+      success: EnvironmentPersonalConnectStateResult,
+      error: EnvironmentHttpCloudErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("checkPersonalReachability", "/api/connect/personal-reachability", {
+      headers: OptionalBearerHeaders,
+      success: EnvironmentConnectReachability,
       error: EnvironmentHttpCloudErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   )
