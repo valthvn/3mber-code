@@ -94,18 +94,18 @@ main[data-workspace-area="issues"] {
     left: 0;
     right: 0;
     bottom: 100%;
-    margin-bottom: 0.24em;
+    margin-bottom: max(84px, 0.45em);
     z-index: -1;
     padding: 0 0.12em 0 0.05em;
     text-align: center;
-    font: 800 clamp(140px, min(19vw, 29vh), 280px) / 1 var(--font-sans);
-    letter-spacing: -0.07em;
+    font: 800 clamp(92px, min(12.5vw, 21vh), 186px) / 1 var(--font-sans);
+    letter-spacing: -0.02em;
     white-space: nowrap;
     color: transparent;
     background: var(--ember-grid), linear-gradient(170deg, #ffd9a8, #f59e4c);
     background-attachment: fixed, fixed, scroll;
     background-clip: text;
-    opacity: 0.5;
+    opacity: 0.55;
     mix-blend-mode: plus-lighter;
     pointer-events: none;
   }
