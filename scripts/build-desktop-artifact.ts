@@ -1111,7 +1111,14 @@ export const MUSE_BRIDGE_EXTRA_RESOURCES = [
   {
     from: "apps/desktop/prod-resources/muse-bridge",
     to: "muse-bridge",
-    filter: ["install.sh", "relay.js", "opencode-muse", "opencode-muse-t3", "3mber-code-launch"],
+    filter: [
+      "install.sh",
+      "relay.js",
+      "relay-supervisor",
+      "opencode-muse",
+      "opencode-muse-t3",
+      "3mber-code-launch",
+    ],
   },
 ] as const;
 export const LINUX_CAPTURE_EXTRA_RESOURCES = [
