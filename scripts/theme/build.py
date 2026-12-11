@@ -1,7 +1,6 @@
 """Bundles art.py + theme.css + role colors from index.css into 3mber-ember.json.
 
-Pipeline inspired by the Nyx theme build; art and styles are original.
-Run:
+Mirrors the Nyx theme build (build.py + art.py -> nyx.json). Run:
     python3 scripts/theme/build.py
 Requires numpy and Pillow (requirements.txt next to this file).
 Install the result with: t3 theme set scripts/theme/3mber-ember.json
