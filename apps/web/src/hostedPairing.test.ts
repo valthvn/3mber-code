@@ -40,4 +40,20 @@ describe("hostedPairing", () => {
     expect(url.searchParams.has("token")).toBe(false);
     expect(url.hash).toBe("#token=pairing-token");
   });
+
+  it("uses an explicit hosted origin when one is provided", () => {
+    vi.stubEnv("VITE_HOSTED_APP_URL", "https://preview.t3.codes");
+
+    const url = new URL(
+      buildHostedPairingUrl({
+        host: "https://connect.example.com",
+        token: "pairing-token",
+        hostedAppUrl: "https://3mber-connect.vercel.app",
+      }),
+    );
+
+    expect(url.origin).toBe("https://3mber-connect.vercel.app");
+    expect(url.searchParams.get("host")).toBe("https://connect.example.com");
+    expect(url.hash).toBe("#token=pairing-token");
+  });
 });

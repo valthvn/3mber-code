@@ -1,3 +1,4 @@
+import type { EnvironmentPersonalConnectConfigureRequest } from "@t3tools/contracts";
 import {
   createAtomCommandScheduler,
   createRuntimeCommand,
@@ -6,8 +7,11 @@ import {
 import { connectionAtomRuntime } from "../connection/runtime";
 import {
   checkCloudReachability,
+  checkPersonalConnectReachability,
   linkEnvironmentToCloud,
   readCloudLinkState,
+  readPersonalConnectState,
+  savePersonalConnectConfig,
   type CloudLinkMode,
   type CloudLinkTarget,
   unlinkEnvironmentFromCloud,
@@ -58,4 +62,24 @@ export const checkReachability = createRuntimeCommand(connectionAtomRuntime, {
 export const readLinkState = createRuntimeCommand(connectionAtomRuntime, {
   label: "web:cloud:read-link-state",
   execute: (input: { readonly target: CloudLinkTarget }) => readCloudLinkState(input),
+});
+
+export const configurePersonalConnect = createRuntimeCommand(connectionAtomRuntime, {
+  label: "web:cloud:configure-personal-connect",
+  scheduler: cloudLinkScheduler,
+  concurrency: cloudLinkConcurrency,
+  execute: (input: {
+    readonly target: CloudLinkTarget;
+    readonly config: EnvironmentPersonalConnectConfigureRequest;
+  }) => savePersonalConnectConfig(input),
+});
+
+export const checkPersonalConnect = createRuntimeCommand(connectionAtomRuntime, {
+  label: "web:cloud:check-personal-connect",
+  execute: (input: { readonly target: CloudLinkTarget }) => checkPersonalConnectReachability(input),
+});
+
+export const readPersonalConnect = createRuntimeCommand(connectionAtomRuntime, {
+  label: "web:cloud:read-personal-connect",
+  execute: (input: { readonly target: CloudLinkTarget }) => readPersonalConnectState(input),
 });

@@ -9,6 +9,8 @@ import {
   EnvironmentCloudEndpointUnavailableError,
   type EnvironmentCloudLinkStateResult,
   type EnvironmentConnectReachability,
+  type EnvironmentPersonalConnectConfigureRequest,
+  type EnvironmentPersonalConnectStateResult,
   EnvironmentHttpBadRequestError,
   EnvironmentHttpConflictError,
   EnvironmentHttpForbiddenError,
@@ -329,6 +331,75 @@ export const updateCloudPreferences: (input: {
     },
   );
 });
+
+export type PersonalConnectState = EnvironmentPersonalConnectStateResult;
+
+export const readPersonalConnectState: (input: {
+  readonly target: CloudLinkTarget;
+}) => Effect.Effect<PersonalConnectState | null, CloudEnvironmentLinkError, CloudLinkServices> =
+  Effect.fn("linkEnvironment.readPersonalConnectState")(function* (input: {
+    readonly target: CloudLinkTarget;
+  }) {
+    return yield* connectRequest(
+      input.target,
+      {
+        method: "GET",
+        url: (urls) => urls.personalState(),
+        request: ({ client, headers }) => client.personalState({ headers }),
+      },
+      {
+        message: msg("Could not read 3mber Connect state."),
+        withDetail: ({ detail }: { detail: string }) =>
+          msg`Could not read 3mber Connect state: ${{ detail }}`,
+      },
+    );
+  });
+
+export const savePersonalConnectConfig: (input: {
+  readonly target: CloudLinkTarget;
+  readonly config: EnvironmentPersonalConnectConfigureRequest;
+}) => Effect.Effect<PersonalConnectState, CloudEnvironmentLinkError, CloudLinkServices> = Effect.fn(
+  "linkEnvironment.savePersonalConnectConfig",
+)(function* (input: {
+  readonly target: CloudLinkTarget;
+  readonly config: EnvironmentPersonalConnectConfigureRequest;
+}) {
+  const { target, config } = input;
+  return yield* connectRequest(
+    target,
+    {
+      method: "POST",
+      url: (urls) => urls.configurePersonal(),
+      request: ({ client, headers }) => client.configurePersonal({ headers, payload: config }),
+    },
+    {
+      message: msg("Could not save 3mber Connect settings."),
+      withDetail: ({ detail }: { detail: string }) =>
+        msg`Could not save 3mber Connect settings: ${{ detail }}`,
+    },
+  );
+});
+
+export const checkPersonalConnectReachability: (input: {
+  readonly target: CloudLinkTarget;
+}) => Effect.Effect<EnvironmentConnectReachability, CloudEnvironmentLinkError, CloudLinkServices> =
+  Effect.fn("linkEnvironment.checkPersonalConnectReachability")(function* (input: {
+    readonly target: CloudLinkTarget;
+  }) {
+    return yield* connectRequest(
+      input.target,
+      {
+        method: "POST",
+        url: (urls) => urls.checkPersonalReachability(),
+        request: ({ client, headers }) => client.checkPersonalReachability({ headers }),
+      },
+      {
+        message: msg("Could not check 3mber Connect."),
+        withDetail: ({ detail }: { detail: string }) =>
+          msg`Could not check 3mber Connect: ${{ detail }}`,
+      },
+    );
+  });
 
 export const unlinkEnvironmentFromCloud: (input: {
   readonly target: CloudLinkTarget;

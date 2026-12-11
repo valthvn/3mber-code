@@ -18,3 +18,26 @@ export function resolveHostedPairingUrl(endpointUrl: string, credential: string)
     token: credential,
   });
 }
+
+/** 3mber Connect pairing link: public tunnel origin plus the personal hosted site origin. */
+export function resolvePersonalConnectPairingUrl(input: {
+  readonly publicUrl: string;
+  readonly credential: string;
+  readonly hostedAppUrl?: string | null | undefined;
+}): string | null {
+  let url: URL;
+  try {
+    url = new URL(input.publicUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") {
+    return null;
+  }
+
+  return buildHostedPairingUrl({
+    host: url.origin,
+    token: input.credential,
+    hostedAppUrl: input.hostedAppUrl,
+  });
+}

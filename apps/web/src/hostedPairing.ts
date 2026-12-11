@@ -72,8 +72,11 @@ export function buildHostedPairingUrl(input: {
   readonly host: string;
   readonly token: string;
   readonly label?: string | null;
+  /** Personal hosted deployments override the bundled hosted origin (for example a Vercel site). */
+  readonly hostedAppUrl?: string | null | undefined;
 }): string {
-  const url = new URL("/pair", configuredHostedAppUrl());
+  const hostedAppUrl = input.hostedAppUrl?.trim() ? input.hostedAppUrl : configuredHostedAppUrl();
+  const url = new URL("/pair", hostedAppUrl);
   url.searchParams.set("host", input.host);
 
   const label = input.label?.trim();
