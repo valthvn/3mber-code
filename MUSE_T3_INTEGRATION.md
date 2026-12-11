@@ -78,10 +78,11 @@ n'apparaissent pas dans l'UI et ne lancent aucun process.
 `~/.local/bin/opencode-muse-t3` (source versionnée unique : `scripts/muse-bridge/opencode-muse-t3`,
 installée par `scripts/muse-bridge/install.sh` qui copie aussi `opencode-muse` et `3mber-code-launch`) :
 
-1. démarre Tor Expert Bundle si `127.0.0.1:9050` est fermé (`setsid`, `ExitNodes {us}`) ;
+1. démarre Tor Expert Bundle si `127.0.0.1:9050` est fermé (scope systemd transitoire `systemd-run --user --scope --collect`, repli `setsid` ; `ExitNodes {us}`) — le scope échappe au cgroup jetable de l'appelant (slice terminal/agent) qui sinon tue Tor/relais en fin de session alors que d'autres serveurs les utilisent encore ;
 2. démarre les 2 relais si besoin :
    - `8788` → `https://opencode.ai/zen/v1` (provider `opencode`)
    - `8789` → `https://opencode.ai/zen/go/v1` (provider `opencode-go`)
+2b. enregistre son PID comme « owner » et lance `relay-supervisor` si besoin : il relance un relais mort en cours de session (au lieu d'un `ECONNREFUSED` jusqu'au redémarrage) et s'arrête, en tuant les relais qu'il a lui-même démarrés, quand plus aucun owner n'est vivant ;
 3. attend `Bootstrapped 100` **uniquement pour `serve`** (les probes `--version` ont un timeout
    de 10 s et ne doivent pas attendre Tor) ;
 4. force **les deux** variables de config :
@@ -121,7 +122,7 @@ packages/contracts/src/model.ts                             noms/modèles par d�
 packages/contracts/src/settings.ts                          activation par défaut OpenCode
 packages/provider-opencode/src/settings.ts                  wrapper + enabled
 packages/provider-opencode/src/server/driver.ts             normalisation binaryPath
-scripts/muse-bridge/{install.sh,relay.js,opencode-muse,opencode-muse-t3,3mber-code-launch}  bridge (source unique)
+scripts/muse-bridge/{install.sh,relay.js,relay-supervisor,opencode-muse,opencode-muse-t3,3mber-code-launch}  bridge (source unique)
 MUSE_T3_INTEGRATION.md                                      ce document
 ```
 
@@ -206,8 +207,8 @@ Test end-to-end à travers **le serveur T3 packagé**, base neuve `/tmp/t3muse-h
 5. Les relais confirment des 200 :
 
    ```
-   relay-zen.log : [200<-200] POST /zen/v1/responses
-   relay-go.log  : [200<-200] POST /zen/go/v1/responses
+   relay-zen.log : [200] POST /zen/v1/responses (horodaté, délai jusqu'aux en-têtes)
+   relay-go.log  : [200] POST /zen/go/v1/responses (horodaté, délai jusqu'aux en-têtes)
    ```
 
 6. `GET /` sur le serveur packagé renvoie `HTTP/1.1 200 OK` avec l'UI web.

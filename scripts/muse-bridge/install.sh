@@ -178,6 +178,8 @@ cat > "$BASE/tor.json" <<'JSON'
 JSON
 
 cp "$SCRIPT_DIR/relay.js" "$BASE/relay.js"
+cp "$SCRIPT_DIR/relay-supervisor" "$BASE/relay-supervisor"
+chmod +x "$BASE/relay-supervisor"
 echo "Tor config + relays written (8788 zen, 8789 go, SOCKS 9050)."
 
 # --- 3) Wrappers + launcher (canonical files next to this script) ------------

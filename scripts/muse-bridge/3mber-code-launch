@@ -17,6 +17,41 @@ mkdir -p "$BASE/logs"
 have_port() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
 port_pid() { ss -tlnpH "sport = :$1" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1; }
 
+# Start a long-lived helper in a transient systemd scope when available:
+# setsid escapes the process group but NOT the cgroup, so a relay spawned
+# from a short-lived serve (or this launcher) would be SIGKILLed when its
+# spawner's slice is torn down while other serves still point at its
+# port (ECONNREFUSED). A --collect scope under the user manager survives
+# that and vanishes on exit. Fall back to setsid without a user manager.
+spawn_detached() {
+  if [ -z "${BRIDGE_SYSTEMD_RUN:-}" ]; then
+    if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --collect --quiet true >/dev/null 2>&1; then
+      BRIDGE_SYSTEMD_RUN=1
+    else
+      BRIDGE_SYSTEMD_RUN=0
+    fi
+  fi
+  if [ "$BRIDGE_SYSTEMD_RUN" = 1 ]; then
+    systemd-run --user --scope --collect --quiet "$@" &
+  else
+    setsid "$@" &
+  fi
+}
+
+# Register this launcher as a supervisor owner and make sure a relay
+# supervisor runs (it restarts a relay that dies mid-session and exits
+# when no owner is left). SUP_PID is only set when we spawned it here;
+# a pre-existing supervisor owned by live serves is left alone.
+SUP_STARTED=0
+ensure_supervisor() {
+  [ -x "$BASE/relay-supervisor" ] || return 0
+  mkdir -p "$BASE/supervisor-owners.d"
+  printf '%s\n' "$$" > "$BASE/supervisor-owners.d/$$"
+  spawn_detached "$BASE/relay-supervisor" >>"$BASE/logs/relay-supervisor.log" 2>&1 < /dev/null
+  SUP_PID=$!
+  SUP_STARTED=1
+}
+
 # Only services we spawned ourselves are stopped on exit; pre-existing ones
 # (already running, e.g. started by a wrapper) are adopted, never killed.
 TOR_STARTED=0
@@ -25,6 +60,7 @@ GO_STARTED=0
 TOR_PID=""
 ZEN_PID=""
 GO_PID=""
+SUP_PID=""
 APP_PID=""
 APP_MOUNT=""
 CLEANED=0
@@ -58,6 +94,21 @@ cleanup() {
   if [ -n "$APP_PID" ]; then
     kill -KILL -- "-$APP_PID" 2>/dev/null || true
   fi
+  # Deregister, then stop the supervisor if we started it — before killing
+  # any relay, or it would just respawn the relay we are stopping. A
+  # pre-existing supervisor with other live owners (serves) is left to
+  # exit on its own once its last owner dies.
+  rm -f "$BASE/supervisor-owners.d/$$"
+  if [ "$SUP_STARTED" = 1 ] && [ -n "$SUP_PID" ]; then
+    kill "$SUP_PID" 2>/dev/null || true
+    sup_done=0
+    for _ in $(seq 1 30); do
+      [ -d "/proc/$SUP_PID" ] || { sup_done=1; break; }
+      [ "$(awk '{print $3}' "/proc/$SUP_PID/stat" 2>/dev/null)" = "Z" ] && { sup_done=1; break; }
+      sleep 0.1
+    done
+    [ "$sup_done" = 1 ] && wait "$SUP_PID" 2>/dev/null || true
+  fi
   [ "$GO_STARTED" = 1 ] && [ -n "$GO_PID" ] && kill "$GO_PID" 2>/dev/null || true
   [ "$ZEN_STARTED" = 1 ] && [ -n "$ZEN_PID" ] && kill "$ZEN_PID" 2>/dev/null || true
   [ "$TOR_STARTED" = 1 ] && [ -n "$TOR_PID" ] && kill "$TOR_PID" 2>/dev/null || true
@@ -69,8 +120,8 @@ trap 'cleanup; exit 130' INT
 # 1) Tor when port 9050 is closed
 if ! have_port 9050; then
   : > "$BASE/logs/tor.log"
-  LD_LIBRARY_PATH="$BASE/tor" setsid "$TOR" -f "$BASE/torrc" \
-    >"$BASE/logs/tor.stdout" 2>&1 < /dev/null &
+  spawn_detached env LD_LIBRARY_PATH="$BASE/tor" "$TOR" -f "$BASE/torrc" \
+    >"$BASE/logs/tor.stdout" 2>&1 < /dev/null
   TOR_STARTED=1
   for _ in $(seq 1 40); do
     have_port 9050 && break
@@ -81,15 +132,18 @@ fi
 
 # 2) Relays when their ports are closed
 if ! have_port 8788; then
-  UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 \
-    setsid "$NODE" "$BASE/relay.js" >"$BASE/logs/relay-zen.log" 2>&1 < /dev/null &
+  spawn_detached env UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 "$NODE" "$BASE/relay.js" \
+    >>"$BASE/logs/relay-zen.log" 2>&1 < /dev/null
   ZEN_STARTED=1
 fi
 if ! have_port 8789; then
-  UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 \
-    setsid "$NODE" "$BASE/relay.js" >"$BASE/logs/relay-go.log" 2>&1 < /dev/null &
+  spawn_detached env UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 "$NODE" "$BASE/relay.js" \
+    >>"$BASE/logs/relay-go.log" 2>&1 < /dev/null
   GO_STARTED=1
 fi
+# Self-heal layer: restarts a relay that dies mid-session (cgroup
+# teardown, OOM, crash) instead of leaving ECONNREFUSED until restart.
+ensure_supervisor
 for _ in $(seq 1 60); do
   have_port 8788 && have_port 8789 && break
   sleep 0.25

@@ -14,22 +14,57 @@ mkdir -p "$BASE/logs"
 
 have_port() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
 
+# Start a long-lived helper in a transient systemd scope when available:
+# setsid escapes the process group but NOT the cgroup, so a relay spawned
+# by a short-lived serve inherits that serve's disposable cgroup (agent
+# slice / terminal app slice) and is SIGKILLed with it while other serves
+# still point at its port — the intermittent ECONNREFUSED. A --collect
+# scope under the user manager survives that, and vanishes on its own
+# when the process exits. Fall back to setsid without a user manager.
+spawn_detached() {
+  if [ -z "${BRIDGE_SYSTEMD_RUN:-}" ]; then
+    if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --collect --quiet true >/dev/null 2>&1; then
+      BRIDGE_SYSTEMD_RUN=1
+    else
+      BRIDGE_SYSTEMD_RUN=0
+    fi
+  fi
+  if [ "$BRIDGE_SYSTEMD_RUN" = 1 ]; then
+    systemd-run --user --scope --collect --quiet "$@" &
+  else
+    setsid "$@" &
+  fi
+}
+
+# Register this process (the PID survives the exec below, becoming the
+# OpenCode serve) as a supervisor owner and make sure a supervisor runs.
+# It restarts a relay that dies mid-session and exits when no owner is
+# left. flock inside dedups concurrent spawns. Version probes exit at
+# once and must never own the supervisor.
+ensure_supervisor() {
+  for a in "$@"; do [ "$a" = "--version" ] && return 0; done
+  [ -x "$BASE/relay-supervisor" ] || return 0
+  mkdir -p "$BASE/supervisor-owners.d"
+  printf '%s\n' "$$" > "$BASE/supervisor-owners.d/$$"
+  spawn_detached "$BASE/relay-supervisor" >>"$BASE/logs/relay-supervisor.log" 2>&1 < /dev/null
+}
+
 start_tor() {
   if ! have_port 9050; then
     : > "$BASE/logs/tor.log"
-    LD_LIBRARY_PATH="$BASE/tor" setsid "$TOR" -f "$TORRC" \
-      >"$BASE/logs/tor.stdout" 2>&1 < /dev/null &
+    spawn_detached env LD_LIBRARY_PATH="$BASE/tor" "$TOR" -f "$TORRC" \
+      >"$BASE/logs/tor.stdout" 2>&1 < /dev/null
   fi
 }
 
 start_relays() {
   if ! have_port 8788; then
-    UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 \
-      setsid node "$RELAY" >"$BASE/logs/relay-zen.log" 2>&1 < /dev/null &
+    spawn_detached env UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 node "$RELAY" \
+      >>"$BASE/logs/relay-zen.log" 2>&1 < /dev/null
   fi
   if ! have_port 8789; then
-    UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 \
-      setsid node "$RELAY" >"$BASE/logs/relay-go.log" 2>&1 < /dev/null &
+    spawn_detached env UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 node "$RELAY" \
+      >>"$BASE/logs/relay-go.log" 2>&1 < /dev/null
   fi
 }
 
@@ -51,6 +86,7 @@ wait_relays() {
 # (version probes have a short timeout and must not wait on Tor).
 start_tor
 start_relays
+ensure_supervisor "$@"
 
 NEED_SERVE=0
 for arg in "$@"; do

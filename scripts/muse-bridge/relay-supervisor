@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Relay supervisor: keeps the zen (8788) and go (8789) relays listening
+# while at least one registered owner is alive, and exits with them.
+#
+# Owners (the OpenCode serve/CLI process itself — same PID before and
+# after the wrapper exec — and the 3mber launcher) register by dropping
+# an empty file named after their PID into supervisor-owners.d/. The
+# supervisor prunes dead owners and, once none remain, stops the relays
+# it started itself and exits. Relays adopted from elsewhere (already
+# listening when this supervisor started) are never killed by it.
+#
+# Spawned detached by the wrappers/launcher via bridge spawn logic;
+# a flock keeps exactly one supervisor running. Relays and this
+# supervisor are launched in transient systemd scopes when available
+# (see the wrappers) so they escape the disposable cgroup of their
+# spawner (terminal window, per-agent slice): setsid alone does not
+# escape a cgroup, and a slice teardown otherwise SIGKILLs the relay
+# while other OpenCode serves still point at its port (ECONNREFUSED).
+# Test overrides: MUSE_BRIDGE_BASE, RELAY_ZEN_PORT, RELAY_GO_PORT.
+set -uo pipefail
+
+BASE="${MUSE_BRIDGE_BASE:-$HOME/.local/share/opencode-tor}"
+RELAY="$BASE/relay.js"
+ZEN_PORT="${RELAY_ZEN_PORT:-8788}"
+GO_PORT="${RELAY_GO_PORT:-8789}"
+OWNERS_DIR="$BASE/supervisor-owners.d"
+LOG_FILE="$BASE/logs/relay-supervisor.log"
+PID_FILE="$BASE/logs/relay-supervisor.pid"
+LOCK_FILE="$BASE/logs/relay-supervisor.lock"
+NODE_BIN="${NODE_BIN:-$(command -v node || true)}"
+[ -n "$NODE_BIN" ] || NODE_BIN="$HOME/.local/share/vite-plus/js_runtime/node/26.15.0/bin/node"
+
+mkdir -p "$BASE/logs" "$OWNERS_DIR"
+
+slog() { printf '%s %s\n' "$(date -Is 2>/dev/null || echo now)" "$*" >> "$LOG_FILE"; }
+
+# Exactly one supervisor: the wrappers spawn this on every serve start.
+exec 9>"$LOCK_FILE"
+flock -n 9 || exit 0
+printf '%s\n' "$$" > "$PID_FILE"
+
+have_port() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1; }
+port_pid() { ss -tlnpH "sport = :$1" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1; }
+
+# Probe once: prefer a transient systemd scope (stable cgroup, collected
+# on exit), fall back to setsid when there is no user manager.
+USE_SYSTEMD_RUN=0
+if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --collect --quiet true >/dev/null 2>&1; then
+  USE_SYSTEMD_RUN=1
+fi
+spawn_detached() {
+  if [ "$USE_SYSTEMD_RUN" = 1 ]; then
+    systemd-run --user --scope --collect --quiet "$@" &
+  else
+    setsid "$@" &
+  fi
+}
+
+owners_alive() {
+  local alive=0 f pid
+  for f in "$OWNERS_DIR"/*; do
+    [ -e "$f" ] || continue
+    pid="${f##*/}"
+    case "$pid" in
+      ''|*[!0-9]*) rm -f "$f" ;;
+      *) if kill -0 "$pid" 2>/dev/null; then alive=$((alive + 1)); else rm -f "$f"; fi ;;
+    esac
+  done
+  [ "$alive" -gt 0 ]
+}
+
+spawned_zen=0
+spawned_go=0
+zen_pid=0
+go_pid=0
+zen_fails=0
+go_fails=0
+zen_last=0
+go_last=0
+
+ensure_relay() { # name prefix port
+  local name="$1" prefix="$2" port="$3"
+  local fails_var="${name}_fails" last_var="${name}_last" spawned_var="spawned_${name}" pid_var="${name}_pid"
+  if have_port "$port"; then
+    printf -v "$fails_var" '0'
+    return 0
+  fi
+  local fails="${!fails_var}" last="${!last_var}" now wait_s=0
+  now="$(date +%s)"
+  case "$fails" in
+    1) wait_s=1 ;; 2) wait_s=2 ;; 3) wait_s=4 ;; 4) wait_s=8 ;;
+    *) [ "$fails" -gt 4 ] && wait_s=15 ;;
+  esac
+  [ $((now - last)) -ge "$wait_s" ] || return 0
+  printf -v "$fails_var" '%s' $((fails + 1))
+  printf -v "$last_var" '%s' "$now"
+  printf -v "$spawned_var" '1'
+  slog "starting $name relay on 127.0.0.1:$port (attempt $((fails + 1)))"
+  spawn_detached env UPSTREAM_PREFIX="$prefix" LISTEN_PORT="$port" TOR_PORT="${TOR_PORT:-9050}" \
+    "$NODE_BIN" "$RELAY" >>"$BASE/logs/relay-$name.log" 2>&1 </dev/null
+  # spawn_detached execs in place (systemd-run --scope / setsid), so $! is
+  # the relay PID. Remember it: on exit we only ever kill this exact
+  # process, never a foreign relay that won a simultaneous-start race.
+  printf -v "$pid_var" '%s' "$!"
+}
+
+kill_spawned_relay() { # name port spawned-flag spawned-pid
+  [ "$3" = 1 ] && [ -n "${4:-}" ] && [ "$4" != 0 ] || return 0
+  local pid
+  pid="$(port_pid "$2")"
+  [ "$pid" = "$4" ] || return 0
+  # Only kill the process if it really is our relay on this port.
+  if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -qx "LISTEN_PORT=$2"; then
+    slog "stopping $1 relay pid=$pid on supervisor exit"
+    kill "$pid" 2>/dev/null || true
+  fi
+}
+
+cleanup_exit() { # exit-code
+  trap - EXIT TERM INT
+  kill_spawned_relay zen "$ZEN_PORT" "$spawned_zen" "$zen_pid"
+  kill_spawned_relay go "$GO_PORT" "$spawned_go" "$go_pid"
+  if [ "$(cat "$PID_FILE" 2>/dev/null)" = "$$" ]; then rm -f "$PID_FILE"; fi
+  exit "$1"
+}
+trap 'cleanup_exit 143' TERM
+trap 'cleanup_exit 130' INT
+
+if [ ! -x "$NODE_BIN" ] && ! command -v "$NODE_BIN" >/dev/null 2>&1; then
+  slog "no node binary found ($NODE_BIN); supervisor exiting"
+  cleanup_exit 1
+fi
+if [ ! -f "$RELAY" ]; then
+  slog "relay script not found: $RELAY; supervisor exiting"
+  cleanup_exit 1
+fi
+
+slog "supervisor pid=$$ started (systemd-run=$USE_SYSTEMD_RUN)"
+
+while true; do
+  if ! owners_alive; then
+    # Grace re-check: a wrapper may register a fresh owner just as the
+    # last one dies (new serve starting while an old one ends).
+    sleep 0.3
+    owners_alive || break
+  fi
+  ensure_relay zen /zen/v1 "$ZEN_PORT"
+  ensure_relay go /zen/go/v1 "$GO_PORT"
+  sleep 1
+done
+
+slog "no live owners left; supervisor exiting"
+cleanup_exit 0
