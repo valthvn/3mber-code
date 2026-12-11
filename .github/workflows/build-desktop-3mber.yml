@@ -28,6 +28,10 @@ jobs:
     timeout-minutes: 90
     env:
       T3CODE_TELEMETRY_ENABLED: "false"
+      # Personal 3mber Connect hosted site (for example https://3mber-connect.vercel.app),
+      # set as a repository variable once the Vercel project exists. Empty keeps
+      # the upstream default in pairing links; the settings card can override it.
+      VITE_HOSTED_APP_URL: ${{ vars.VITE_HOSTED_APP_URL }}
     steps:
       - name: Checkout
         shell: bash
