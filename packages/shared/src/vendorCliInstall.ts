@@ -19,6 +19,12 @@ const VENDOR_CLI_INSTALL_COMMANDS = {
     posix: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
     windows: "irm https://antigravity.google/cli/install.ps1 | iex",
   },
+  // 3mber fork is OpenCode-only: onboarding installs OpenCode through here.
+  opencode: {
+    binary: "opencode",
+    posix: "curl -fsSL https://opencode.ai/install | bash",
+    windows: "npm i -g opencode-ai",
+  },
 } as const;
 
 export type VendorCliInstallDriver = keyof typeof VENDOR_CLI_INSTALL_COMMANDS;
@@ -68,6 +74,8 @@ function vendorCliInstallDirectory(
       return `${localAppData}\\Programs\\OpenAI\\Codex\\bin`;
     case "antigravity":
       return `${localAppData}\\agy\\bin`;
+    case "opencode":
+      return `${profile}\\.opencode\\bin`;
   }
 }
 

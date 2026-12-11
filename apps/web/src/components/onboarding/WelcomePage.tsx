@@ -118,6 +118,7 @@ import {
   useWelcomeSetup,
 } from "./WelcomeAgentSetup";
 import { ACPRegistryIcon } from "../Icons";
+import { MuseBridgeSetupRow } from "./MuseBridgeSetupRow";
 import { Button, InlineButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -517,7 +518,6 @@ function useWelcomeAgents(environmentId: EnvironmentId) {
 
 const isImportSource = Schema.is(AgentSessionSource);
 
-const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 
 /** The headline, with Set up all, and the agents: one first-class agent open at a time. */
 function AgentsSection({
@@ -560,7 +560,8 @@ function AgentsSection({
     setMoreOpen(true);
   }
   const showMore = moreOpen ?? false;
-  const acpAllowed = isManagedDriverAllowed(serverConfig?.managedPolicy, ACP_REGISTRY_DRIVER_KIND);
+  // 3mber fork is OpenCode-only: the ACP Registry is never offered here.
+  const acpAllowed = false;
   const settings = serverConfig?.settings;
   const stateOf = (provider: ServerProvider) => welcomeAgentState(provider, settings);
   const setupModeLocked = (provider: ServerProvider) =>
@@ -856,6 +857,7 @@ function AgentsSection({
             </CollapsiblePanel>
           </Collapsible>
           {isPrimary ? <CliPathSetup /> : null}
+          {isPrimary ? <MuseBridgeSetupRow /> : null}
           {terminalSession !== null ? (
             <AgentInstallTerminal
               key={`${terminalSession.environmentId}:${terminalSession.providerInstanceId}:${terminalSession.command}`}
@@ -874,7 +876,7 @@ function AgentsSection({
               open
               environmentId={environmentId}
               environmentLabel={label}
-              showMoreProviders
+              showMoreProviders={false}
               onOpenChange={setAddingProvider}
               offerChatGptAccount={false}
               onCreated={(_instanceId, driver) => {

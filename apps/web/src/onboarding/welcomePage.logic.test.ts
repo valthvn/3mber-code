@@ -50,13 +50,11 @@ describe("groupWelcomeAgents", () => {
     expect(groups.readyCount).toBe(2);
   });
 
-  it("puts Claude Code, Codex, and Antigravity first in that order, whatever their state", () => {
+  it("puts OpenCode first, whatever its state (3mber fork is OpenCode-only)", () => {
     const named = (name: string, driver: string, overrides: Partial<ServerProvider> = {}) =>
       provider(name, { driver: ProviderDriverKind.make(driver), ...overrides });
     const groups = groupWelcomeAgents(
       [
-        named("Antigravity", "antigravity", { enabled: false, status: "disabled" }),
-        // A second Codex account is listed like any other agent; the default instance leads.
         named("Codex_Work", "codex"),
         named("Codex", "codex", {
           instanceId: ProviderInstanceId.make("codex"),
@@ -64,7 +62,7 @@ describe("groupWelcomeAgents", () => {
           status: "error",
           auth: { status: "unknown" },
         }),
-        named("Claude", "claudeAgent", { instanceId: ProviderInstanceId.make("claudeAgent") }),
+        named("OpenCode", "opencode", { instanceId: ProviderInstanceId.make("opencode") }),
         provider("Pi"),
       ],
       undefined,
@@ -72,7 +70,7 @@ describe("groupWelcomeAgents", () => {
       allowAll,
     );
 
-    expect(names(groups.firstClass)).toEqual(["Claude", "Codex", "Antigravity"]);
+    expect(names(groups.firstClass)).toEqual(["OpenCode"]);
     expect(names(groups.found)).toEqual(["Codex_Work", "Pi"]);
     expect(groups.readyCount).toBe(3);
   });

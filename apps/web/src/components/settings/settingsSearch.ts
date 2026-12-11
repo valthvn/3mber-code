@@ -1068,6 +1068,13 @@ const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
+    id: "muse-bridge",
+    title: msg("Muse bridge"),
+    to: "/settings/about",
+    searchTerms: [msg("muse tor bypass relay region europe opencode")],
+    desktopOnly: true,
+  },
+  {
     id: "mobile-app",
     title: msg("Mobile app"),
     to: "/settings/about",
