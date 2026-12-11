@@ -85,6 +85,17 @@ opencode-muse run --model opencode-go/muse-ember-1.1-free "Réponds exactement :
 # → MUSE_OK
 ```
 
+## Thème Ember
+
+Thème sombre « braises » (dégradés chauds en couches, washes, reflets et glows orange brûlé), inspiré des techniques du thème [Nyx](https://github.com/Deepusleepy/t3-nyx-theme). Le fichier `scripts/theme/3mber-ember.json` s'installe avec le CLI `t3`, comme Nyx — il est appliqué immédiatement dans l'app desktop et le navigateur, sans réinstaller l'AppImage :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/valthvn/t3code-muse/muse/scripts/theme/3mber-ember.json -o 3mber-ember.json
+t3 theme set 3mber-ember.json
+```
+
+Le dernier thème installé devient actif. Pour revenir au thème par défaut : `t3 theme set t3-chat` ou le sélecteur de thèmes dans Réglages → Apparence. (Depuis le build du thème Ember intégré, l'ambiance est aussi présente dans le thème par défaut ; ce fichier reste utile sur les builds antérieurs.)
+
 ## Build depuis les sources
 
 Aucune compilation locale n'est nécessaire : pousse sur la branche `muse` (ou lance `workflow_dispatch`), GitHub Actions build l'AppImage sur `ubuntu-24.04` (plafond glibc 2.39 du packaging), la publie en artefact (30 jours) et la pousse sur la release continue. Détails dans [MUSE_T3_INTEGRATION.md](./MUSE_T3_INTEGRATION.md).
