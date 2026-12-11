@@ -6,8 +6,6 @@
 set -euo pipefail
 
 BASE="$HOME/.local/share/opencode-tor"
-TOR="$BASE/tor/tor"
-TORRC="$BASE/torrc"
 
 mkdir -p "$BASE/logs"
 
@@ -44,29 +42,35 @@ ensure_supervisor() {
   spawn_detached "$BASE/relay-supervisor" >>"$BASE/logs/relay-supervisor.log" 2>&1 < /dev/null
 }
 
-# 1) Tor
-if ! have_port 9050; then
-  : > "$BASE/logs/tor.log"
-  spawn_detached env LD_LIBRARY_PATH="$BASE/tor" "$TOR" -f "$TORRC" \
-    >"$BASE/logs/tor.stdout" 2>&1 < /dev/null
-fi
-
-# Wait for full Tor bootstrap (max ~60s)
-for _ in $(seq 1 120); do
-  grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && break
-  sleep 0.5
-done
-
-# 2) Relays: zen (opencode) on 8788, go (opencode-go) on 8789
-if ! have_port 8788; then
-  spawn_detached env UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 node "$BASE/relay.js" \
-    >>"$BASE/logs/relay-zen.log" 2>&1 < /dev/null
-fi
-if ! have_port 8789; then
-  spawn_detached env UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 node "$BASE/relay.js" \
-    >>"$BASE/logs/relay-go.log" 2>&1 < /dev/null
-fi
+# The supervisor is the sole spawner of Tor/relays (see opencode-muse-t3):
+# register as owner, let it spawn, then wait for bootstrap + listening ports.
 ensure_supervisor
+port_pid() { ss -tlnpH "sport = :$1" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1; }
+
+# Wait for a fresh bootstrap appended after we started waiting. Tor logs are
+# append-only (evidence preservation), so an adopted Tor that finished
+# bootstrapping long ago is recognized by process age instead of log tail.
+wait_tor() {
+  local offset=0 pid started age
+  [ -f "$BASE/logs/tor.log" ] && offset="$(stat -c %s "$BASE/logs/tor.log" 2>/dev/null || echo 0)"
+  for _ in $(seq 1 180); do
+    if tail -c "+$((offset + 1))" "$BASE/logs/tor.log" 2>/dev/null | grep -q "Bootstrapped 100"; then
+      return 0
+    fi
+    pid="$(port_pid 9050)"
+    if [ -n "$pid" ]; then
+      started="$(date -d "$(ps -o lstart= -p "$pid" 2>/dev/null)" +%s 2>/dev/null || echo 0)"
+      age=$(( $(date +%s) - started ))
+      if [ "$age" -gt 90 ] && grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null; then
+        return 0
+      fi
+    fi
+    sleep 0.5
+  done
+}
+
+# Wait for full Tor bootstrap (max ~60s) and both relay ports.
+wait_tor
 for _ in $(seq 1 60); do
   have_port 8788 && have_port 8789 && break
   sleep 0.25

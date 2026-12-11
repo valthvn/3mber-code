@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# OpenCode wrapper for 3mber Code: starts Tor (US exit) + the local relays when
-# needed, forces the relay config, then execs the real OpenCode CLI.
+# OpenCode wrapper for 3mber Code: makes sure the bridge supervisor runs
+# Tor (US exit) + the local relays, forces the relay config, then execs the
+# real OpenCode CLI.
 # 3mber Code spawns this as: opencode-muse-t3 serve --hostname=... --port=...
 # For interactive CLI use, see opencode-muse instead.
 set -euo pipefail
 
 BASE="$HOME/.local/share/opencode-tor"
-TOR="$BASE/tor/tor"
-TORRC="$BASE/torrc"
-RELAY="$BASE/relay.js"
 CONFIG="$BASE/tor.json"
 mkdir -p "$BASE/logs"
 
@@ -49,28 +47,26 @@ ensure_supervisor() {
   spawn_detached "$BASE/relay-supervisor" >>"$BASE/logs/relay-supervisor.log" 2>&1 < /dev/null
 }
 
-start_tor() {
-  if ! have_port 9050; then
-    : > "$BASE/logs/tor.log"
-    spawn_detached env LD_LIBRARY_PATH="$BASE/tor" "$TOR" -f "$TORRC" \
-      >"$BASE/logs/tor.stdout" 2>&1 < /dev/null
-  fi
-}
+port_pid() { ss -tlnpH "sport = :$1" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1; }
 
-start_relays() {
-  if ! have_port 8788; then
-    spawn_detached env UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 node "$RELAY" \
-      >>"$BASE/logs/relay-zen.log" 2>&1 < /dev/null
-  fi
-  if ! have_port 8789; then
-    spawn_detached env UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 node "$RELAY" \
-      >>"$BASE/logs/relay-go.log" 2>&1 < /dev/null
-  fi
-}
-
+# Wait for a fresh bootstrap appended after we started waiting. Tor logs are
+# append-only (evidence preservation), so an adopted Tor that finished
+# bootstrapping long ago is recognized by process age instead of log tail.
 wait_tor() {
+  local offset=0 pid started age
+  [ -f "$BASE/logs/tor.log" ] && offset="$(stat -c %s "$BASE/logs/tor.log" 2>/dev/null || echo 0)"
   for _ in $(seq 1 180); do
-    grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && return 0
+    if tail -c "+$((offset + 1))" "$BASE/logs/tor.log" 2>/dev/null | grep -q "Bootstrapped 100"; then
+      return 0
+    fi
+    pid="$(port_pid 9050)"
+    if [ -n "$pid" ]; then
+      started="$(date -d "$(ps -o lstart= -p "$pid" 2>/dev/null)" +%s 2>/dev/null || echo 0)"
+      age=$(( $(date +%s) - started ))
+      if [ "$age" -gt 90 ] && grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null; then
+        return 0
+      fi
+    fi
     sleep 0.5
   done
 }
@@ -82,11 +78,12 @@ wait_relays() {
   done
 }
 
-# Always start the services; only wait for bootstrap on `serve`
-# (version probes have a short timeout and must not wait on Tor).
-start_tor
-start_relays
-ensure_supervisor "$@"
+# The supervisor is the sole spawner of Tor/relays: it owns what it starts
+# (respawn, stop on last owner). This wrapper only registers as an owner
+# and waits; version probes skip both (they exit at once).
+IS_PROBE=0
+for arg in "$@"; do [ "$arg" = "--version" ] && IS_PROBE=1; done
+[ "$IS_PROBE" = 0 ] && ensure_supervisor "$@"
 
 NEED_SERVE=0
 for arg in "$@"; do

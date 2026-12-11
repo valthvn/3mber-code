@@ -82,7 +82,7 @@ installée par `scripts/muse-bridge/install.sh` qui copie aussi `opencode-muse` 
 2. démarre les 2 relais si besoin :
    - `8788` → `https://opencode.ai/zen/v1` (provider `opencode`)
    - `8789` → `https://opencode.ai/zen/go/v1` (provider `opencode-go`)
-2b. enregistre son PID comme « owner » et lance `relay-supervisor` si besoin : il relance un relais mort en cours de session (au lieu d'un `ECONNREFUSED` jusqu'au redémarrage) et s'arrête, en tuant les relais qu'il a lui-même démarrés, quand plus aucun owner n'est vivant ;
+2b. enregistre son PID comme « owner » et lance `relay-supervisor` si besoin : le supervisor est le **seul spawner** de Tor et des relais — il les relance s'ils meurent en cours de session (au lieu d'un `ECONNREFUSED` jusqu'au redémarrage), les sonde en HTTP (un relais wedgé mais à l'écoute est tué et respawné), et s'arrête, en tuant uniquement Tor/relais qu'il a lui-même démarrés, quand plus aucun owner n'est vivant. Les wrappers/launcher ne spawnent plus rien directement ; les logs sont en append (attente du bootstrap par offset de fichier) ;
 3. attend `Bootstrapped 100` **uniquement pour `serve`** (les probes `--version` ont un timeout
    de 10 s et ne doivent pas attendre Tor) ;
 4. force **les deux** variables de config :

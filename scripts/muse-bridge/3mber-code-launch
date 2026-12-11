@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
-# 3mber Code launcher: starts Tor (US exit) + the zen/go relays at app launch
-# and stops them when the app closes. If they are already running (started
-# another way), they are left alone on exit.
-# Processes started here are found again by port (ss); only their captured
-# PIDs are stopped during cleanup.
+# 3mber Code launcher: registers as a bridge-supervisor owner at app launch
+# (the supervisor spawns Tor + zen/go relays and keeps them self-healing)
+# and deregisters on exit; the supervisor stops what it started once no
+# owner is left. Pre-existing services are adopted, never killed here.
 set -uo pipefail
 
 BASE="$HOME/.local/share/opencode-tor"
-TOR="$BASE/tor/tor"
 APPIMAGE="${THREEMBER_APPIMAGE:-$HOME/Applications/3mber-Code-x86_64.AppImage}"
-NODE="$(command -v node || true)"
-[ -n "$NODE" ] || NODE="$HOME/.local/share/vite-plus/js_runtime/node/26.15.0/bin/node"
 
 mkdir -p "$BASE/logs"
 
@@ -52,14 +48,28 @@ ensure_supervisor() {
   SUP_STARTED=1
 }
 
-# Only services we spawned ourselves are stopped on exit; pre-existing ones
-# (already running, e.g. started by a wrapper) are adopted, never killed.
-TOR_STARTED=0
-ZEN_STARTED=0
-GO_STARTED=0
-TOR_PID=""
-ZEN_PID=""
-GO_PID=""
+# Wait for a fresh Tor bootstrap appended after we started waiting (logs
+# are append-only now). An adopted Tor that bootstrapped long ago is
+# recognized by process age instead of log tail.
+wait_tor() {
+  local offset=0 pid started age
+  [ -f "$BASE/logs/tor.log" ] && offset="$(stat -c %s "$BASE/logs/tor.log" 2>/dev/null || echo 0)"
+  for _ in $(seq 1 120); do
+    if tail -c "+$((offset + 1))" "$BASE/logs/tor.log" 2>/dev/null | grep -q "Bootstrapped 100"; then
+      return 0
+    fi
+    pid="$(port_pid 9050)"
+    if [ -n "$pid" ]; then
+      started="$(date -d "$(ps -o lstart= -p "$pid" 2>/dev/null)" +%s 2>/dev/null || echo 0)"
+      age=$(( $(date +%s) - started ))
+      if [ "$age" -gt 90 ] && grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null; then
+        return 0
+      fi
+    fi
+    sleep 0.5
+  done
+}
+
 SUP_PID=""
 APP_PID=""
 APP_MOUNT=""
@@ -109,56 +119,21 @@ cleanup() {
     done
     [ "$sup_done" = 1 ] && wait "$SUP_PID" 2>/dev/null || true
   fi
-  [ "$GO_STARTED" = 1 ] && [ -n "$GO_PID" ] && kill "$GO_PID" 2>/dev/null || true
-  [ "$ZEN_STARTED" = 1 ] && [ -n "$ZEN_PID" ] && kill "$ZEN_PID" 2>/dev/null || true
-  [ "$TOR_STARTED" = 1 ] && [ -n "$TOR_PID" ] && kill "$TOR_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
 trap 'cleanup; exit 143' TERM
 trap 'cleanup; exit 130' INT
 
-# 1) Tor when port 9050 is closed
-if ! have_port 9050; then
-  : > "$BASE/logs/tor.log"
-  spawn_detached env LD_LIBRARY_PATH="$BASE/tor" "$TOR" -f "$BASE/torrc" \
-    >"$BASE/logs/tor.stdout" 2>&1 < /dev/null
-  TOR_STARTED=1
-  for _ in $(seq 1 40); do
-    have_port 9050 && break
-    sleep 0.25
-  done
-  TOR_PID="$(port_pid 9050)"
-fi
-
-# 2) Relays when their ports are closed
-if ! have_port 8788; then
-  spawn_detached env UPSTREAM_PREFIX=/zen/v1 LISTEN_PORT=8788 "$NODE" "$BASE/relay.js" \
-    >>"$BASE/logs/relay-zen.log" 2>&1 < /dev/null
-  ZEN_STARTED=1
-fi
-if ! have_port 8789; then
-  spawn_detached env UPSTREAM_PREFIX=/zen/go/v1 LISTEN_PORT=8789 "$NODE" "$BASE/relay.js" \
-    >>"$BASE/logs/relay-go.log" 2>&1 < /dev/null
-  GO_STARTED=1
-fi
-# Self-heal layer: restarts a relay that dies mid-session (cgroup
-# teardown, OOM, crash) instead of leaving ECONNREFUSED until restart.
+# 1) Supervisor (sole spawner of Tor + relays; adopted services untouched)
 ensure_supervisor
 for _ in $(seq 1 60); do
   have_port 8788 && have_port 8789 && break
   sleep 0.25
 done
-# Re-capture only for services we started; adopted foreign PIDs stay alone.
-[ "$TOR_STARTED" = 1 ] && [ -z "$TOR_PID" ] && TOR_PID="$(port_pid 9050)"
-[ "$ZEN_STARTED" = 1 ] && [ -z "$ZEN_PID" ] && ZEN_PID="$(port_pid 8788)"
-[ "$GO_STARTED" = 1 ] && [ -z "$GO_PID" ] && GO_PID="$(port_pid 8789)"
 
-# 3) Wait for Tor bootstrap (max ~60s) so the first Muse call does not time out
+# 2) Wait for Tor bootstrap (max ~60s) so the first Muse call does not time out
 if have_port 9050; then
-  for _ in $(seq 1 120); do
-    grep -q "Bootstrapped 100" "$BASE/logs/tor.log" 2>/dev/null && break
-    sleep 0.5
-  done
+  wait_tor
 fi
 
 # 4) App in the foreground; the EXIT trap stops the services started here.

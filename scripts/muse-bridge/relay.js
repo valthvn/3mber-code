@@ -209,11 +209,10 @@ server.on('error', (e) => {
   }
 });
 
-// Last resort: this relay is stateless per request, so a stray exception
-// in one request must not take the listening port down with it. Log it
-// (the supervisor and the preserved logs are the recovery path if the
-// process ever wedges for real).
-process.on('uncaughtException', (e) => { console.error(ts(), '[FATAL] kept alive:', (e && e.stack) || e); });
-process.on('unhandledRejection', (e) => { console.error(ts(), '[FATAL] unhandled rejection kept alive:', (e && e.stack) || e); });
+// Last resort: log and exit. The supervisor owns respawn with backoff, and
+// a process that swallowed an exception may be wedged-but-listening (the
+// ECONNREFUSED failure mode this guards against) -- fail fast instead.
+process.on('uncaughtException', (e) => { console.error(ts(), '[FATAL] exiting for supervisor restart:', (e && e.stack) || e); process.exit(1); });
+process.on('unhandledRejection', (e) => { console.error(ts(), '[FATAL] unhandled rejection, exiting for supervisor restart:', (e && e.stack) || e); process.exit(1); });
 
 listen();
