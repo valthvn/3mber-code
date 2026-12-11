@@ -14,12 +14,16 @@ import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
  * background shell commands inside the server to outlive the turn that spawned them. */
 export const DEFAULT_OPENCODE_SERVER_IDLE_TTL = "5 minutes";
 
-export const resolveOpenCodeServerIdleTtl = (raw?: string): Duration.DurationInput => {
+const DURATION_INPUT_PATTERN =
+  /^\d+(?:\.\d+)?\s+(?:millis|seconds|minutes|hours|days|weeks|years)$/;
+
+export const resolveOpenCodeServerIdleTtl = (raw?: string): Duration.Duration => {
+  const fallback = Duration.fromInput(DEFAULT_OPENCODE_SERVER_IDLE_TTL);
   const value = raw?.trim();
-  if (!value) return DEFAULT_OPENCODE_SERVER_IDLE_TTL;
-  return Duration.fromInput(value).pipe(
+  if (!value || !DURATION_INPUT_PATTERN.test(value)) return Option.getOrThrow(fallback);
+  return Duration.fromInput(value as Duration.Input).pipe(
     Option.match({
-      onNone: () => DEFAULT_OPENCODE_SERVER_IDLE_TTL,
+      onNone: () => Option.getOrThrow(fallback),
       onSome: (duration) => duration,
     }),
   );

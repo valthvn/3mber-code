@@ -1,6 +1,7 @@
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
@@ -343,6 +344,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const hostEnv = yield* HostProcess.Environment;
   // A project-folder launch that names no branch records the folder's checkout, as the composer does.
   const launchBranch = (strategy: ThreadLaunchWorkspaceStrategy, workspaceRoot: string) =>
     strategy.type === "root" && strategy.branch === undefined
@@ -1183,8 +1185,8 @@ const make = Effect.gen(function* () {
                 worktreePath,
                 worktreeCount: gradlePaths.size,
                 hasGradleBuild: currentHasGradle,
-                gradleUserHome: process.env.GRADLE_USER_HOME ?? propertiesHome,
-                homeDir: process.env.HOME ?? "",
+                gradleUserHome: hostEnv.GRADLE_USER_HOME ?? propertiesHome,
+                homeDir: hostEnv.HOME ?? "",
               });
             }).pipe(
               Effect.catchCause((cause) =>

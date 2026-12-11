@@ -9,7 +9,7 @@ import {
   type ProviderOptionSelection,
   type RuntimeMode,
 } from "@t3tools/contracts";
-import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
+const ACP_SESSION_MODE_OPTION_ID = "_t3/session-mode";
 import * as Effect from "effect/Effect";
 
 /** How much a runtime mode allows, narrowest first. */

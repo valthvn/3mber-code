@@ -16,7 +16,7 @@ import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
-import * as CodexAdapterV2 from "../Adapters/CodexAdapterV2.ts";
+import * as CodexAdapterV2 from "./providerCapabilities.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 /** A turn the adapter was asked to run: its thread and the text the provider got. */

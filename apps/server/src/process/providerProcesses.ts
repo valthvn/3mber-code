@@ -4,7 +4,6 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -42,6 +41,51 @@ export const ProviderProcesses = Context.Reference<{
   readonly hasOtherLiveOwner: boolean;
 }>("t3/process/ProviderProcesses", { defaultValue: () => ({ hasOtherLiveOwner: false }) });
 
+/** Minimal Linux process identity (formerly AcpSessionRuntime's controller):
+ * pid/ppid/pgid/startTime/state from /proc/<pid>/stat; zombies are not live. */
+export interface PosixProcessIdentity {
+  readonly pid: number;
+  readonly ppid: number;
+  readonly pgid: number;
+  readonly startTime: string;
+  readonly state: string;
+}
+
+export function readPosixProcessIdentity(pid: number): PosixProcessIdentity | undefined {
+  try {
+    const stat = NodeFS.readFileSync(`/proc/${pid}/stat`, "utf8");
+    const close = stat.lastIndexOf(")");
+    if (close < 0) return undefined;
+    const rest = stat.slice(close + 2).split(" ");
+    const state = rest[0];
+    const ppid = Number(rest[1]);
+    const pgid = Number(rest[2]);
+    const startTime = rest[19];
+    if (state === undefined || !Number.isSafeInteger(ppid) || !Number.isSafeInteger(pgid) || startTime === undefined) {
+      return undefined;
+    }
+    return { pid, ppid, pgid, startTime, state };
+  } catch {
+    return undefined;
+  }
+}
+
+export function posixProcessIsZombie(process: PosixProcessIdentity): boolean {
+  return process.state === "Z";
+}
+
+export function makePosixProcessTreeController(platform: NodeJS.Platform) {
+  if (platform !== "linux") {
+    throw new Error(`Posix process-tree ownership is unsupported on ${platform}`);
+  }
+  return {
+    identity: readPosixProcessIdentity,
+    signalProcess: (pid: number, signal: NodeJS.Signals) => {
+      process.kill(pid, signal);
+    },
+  };
+}
+
 const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   if (platform !== "linux") return { hasOtherLiveOwner: false };
@@ -51,18 +95,16 @@ const make = Effect.gen(function* () {
   const directory = NodePath.join(stateDir, "provider-processes");
   const hostname = NodeOS.hostname();
   const boot = NodeFS.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
-  const controller = AcpSessionRuntime.makePosixProcessTreeController(platform);
   const identity = (pid: number) => {
-    const observed = controller.identity(pid);
-    if (observed === undefined || AcpSessionRuntime.posixProcessIsZombie(observed))
-      return undefined;
+    const observed = readPosixProcessIdentity(pid);
+    if (observed === undefined || posixProcessIsZombie(observed)) return undefined;
     return { ...observed, startTime: `${boot}:${observed.startTime}` };
   };
   const matches = (expected: typeof ProcessIdentity.Type) =>
     identity(expected.pid)?.startTime === expected.startTime;
   const kill = (survivor: typeof ProcessIdentity.Type) => {
     try {
-      controller.signalProcess(survivor.pid, "SIGKILL");
+      process.kill(survivor.pid, "SIGKILL");
     } catch {}
   };
   const owner = identity(process.pid);
